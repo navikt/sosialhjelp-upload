@@ -2,23 +2,29 @@
 
 import org.apache.tika.mime.MimeTypes
 
-<span class="fc" id="L5">val PASSTHROUGH_MIME_TYPES =</span>
-<span class="fc" id="L6">    setOf(</span>
-<span class="fc" id="L7">        &quot;application/pdf&quot;,</span>
-<span class="fc" id="L8">        &quot;image/jpeg&quot;,</span>
-<span class="fc" id="L9">        &quot;image/png&quot;,</span>
+private val PASSTHROUGH_EXTENSIONS =
+<span class="fc" id="L6">    mapOf(</span>
+<span class="fc" id="L7">        &quot;application/pdf&quot; to listOf(&quot;pdf&quot;),</span>
+<span class="fc" id="L8">        &quot;image/jpeg&quot; to listOf(&quot;jpg&quot;, &quot;jpeg&quot;),</span>
+<span class="fc" id="L9">        &quot;image/png&quot; to listOf(&quot;png&quot;),</span>
     )
+
+<span class="fc" id="L12">val PASSTHROUGH_MIME_TYPES = PASSTHROUGH_EXTENSIONS.keys</span>
 
 fun canonicalExtension(
     mimeType: String,
     filenameExtension: String,
 ): String {
-<span class="fc" id="L16">    val tikaMimeType = MimeTypes.getDefaultMimeTypes().forName(mimeType)</span>
-<span class="fc" id="L17">    val suppliedExtension = &quot;.${filenameExtension.lowercase()}&quot;</span>
-<span class="fc" id="L18">    return when {</span>
-<span class="fc bfc" id="L19" title="All 2 branches covered.">        suppliedExtension in tikaMimeType.extensions -&gt; filenameExtension.lowercase()</span>
-<span class="fc bfc" id="L20" title="All 4 branches covered.">        tikaMimeType.extension.isNotEmpty() -&gt; tikaMimeType.extension.removePrefix(&quot;.&quot;)</span>
-<span class="fc" id="L21">        else -&gt; filenameExtension.lowercase()</span>
+<span class="fc" id="L18">    val normalizedExtension = filenameExtension.lowercase()</span>
+<span class="fc bfc" id="L19" title="All 2 branches covered.">    PASSTHROUGH_EXTENSIONS[mimeType]?.let { allowed -&gt;</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        return if (normalizedExtension in allowed) normalizedExtension else allowed.first()</span>
+    }
+<span class="fc" id="L22">    val tikaMimeType = MimeTypes.getDefaultMimeTypes().forName(mimeType)</span>
+<span class="fc" id="L23">    val suppliedExtension = &quot;.$normalizedExtension&quot;</span>
+<span class="fc" id="L24">    return when {</span>
+<span class="pc bpc" id="L25" title="1 of 2 branches missed.">        suppliedExtension in tikaMimeType.extensions -&gt; normalizedExtension</span>
+<span class="fc bfc" id="L26" title="All 4 branches covered.">        tikaMimeType.extension.isNotEmpty() -&gt; tikaMimeType.extension.removePrefix(&quot;.&quot;)</span>
+<span class="fc" id="L27">        else -&gt; normalizedExtension</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
