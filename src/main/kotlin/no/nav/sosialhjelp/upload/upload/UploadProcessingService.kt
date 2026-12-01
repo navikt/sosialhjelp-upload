@@ -1,4 +1,4 @@
-@file:Suppress("TooGenericExceptionCaught", "LongParameterList")
+@file:Suppress("LongParameterList", "TooGenericExceptionCaught")
 
 package no.nav.sosialhjelp.upload.upload
 
@@ -25,6 +25,7 @@ class UploadProcessingService(
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
+    @Suppress("LongParameterList", "TooGenericExceptionCaught")
     suspend fun process(uploadId: UUID) {
         val upload =
             withContext(ioDispatcher) {
