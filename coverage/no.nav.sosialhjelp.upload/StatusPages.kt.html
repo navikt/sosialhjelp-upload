@@ -43,12 +43,12 @@ fun Application.configureStatusPages() {
 <span class="nc" id="L43">                SubmissionConflictResponse(listOf(SubmissionValidationCode.FILES_MISSING), cause.missing),</span>
             )
 <span class="nc" id="L45">        }</span>
-<span class="pc bnc" id="L46" title="All 3 branches missed.">        exception&lt;SubmissionUploadsInProgressException&gt; { call, _ -&gt;</span>
-<span class="nc" id="L47">            call.respond(</span>
-<span class="nc" id="L48">                HttpStatusCode.Conflict,</span>
-<span class="nc" id="L49">                SubmissionConflictResponse(listOf(SubmissionValidationCode.UPLOADS_IN_PROGRESS)),</span>
+<span class="pc bpc" id="L46" title="2 of 3 branches missed.">        exception&lt;SubmissionUploadsInProgressException&gt; { call, _ -&gt;</span>
+<span class="fc" id="L47">            call.respond(</span>
+<span class="fc" id="L48">                HttpStatusCode.Conflict,</span>
+<span class="fc" id="L49">                SubmissionConflictResponse(listOf(SubmissionValidationCode.UPLOADS_IN_PROGRESS)),</span>
             )
-<span class="nc" id="L51">        }</span>
+<span class="fc" id="L51">        }</span>
 <span class="pc bpc" id="L52" title="3 of 4 branches missed.">        exception&lt;NavEksternRefIdLockTimeoutException&gt; { call, cause -&gt;</span>
 <span class="fc bfc" id="L53" title="All 2 branches covered.">            when (cause.mode) {</span>
                 // Upload or delete waited on a submit. Safe to retry with the same correlationId.
