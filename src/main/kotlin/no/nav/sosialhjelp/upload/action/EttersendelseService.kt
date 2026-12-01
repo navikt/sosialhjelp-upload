@@ -73,8 +73,8 @@ class EttersendelseService(
                     ettersendelseSubmissionQueries.getNavEksternRefId(tx, submissionId, personIdent)
                 }
             }
-        // Exclusive from reconcile until Fiks has the files: no upload or delete can change
-        // mellomlagring between the listing and the submit.
+
+        // Låser sånn at det ikke kommer inn noen flere filer eller slettinger mens vi sender inn ettersendelsen
         return withMdc("navEksternRefId" to navEksternRefId) {
             lock.exclusive(navEksternRefId) {
                 reconcileAndSubmit(metadata, fiksDigisosId, token, submissionId, personIdent, navEksternRefId, mottaker)

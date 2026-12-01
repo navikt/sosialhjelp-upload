@@ -1,4 +1,4 @@
-@file:Suppress("TooGenericExceptionCaught", "TooGenericExceptionThrown", "LongParameterList")
+@file:Suppress("LongParameterList")
 
 package no.nav.sosialhjelp.upload.action.fiks
 
@@ -16,9 +16,9 @@ import io.ktor.client.request.*
 import io.ktor.client.request.forms.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import io.ktor.serialization.ContentConvertException
 import io.ktor.serialization.jackson.jackson
 import io.ktor.server.plugins.di.annotations.*
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -32,6 +32,8 @@ import no.nav.sosialhjelp.upload.common.teamLogger
 import no.nav.sosialhjelp.upload.contentnegotiation.HendelseTypeSerializer
 import no.nav.sosialhjelp.upload.texas.TexasClient
 import org.slf4j.LoggerFactory
+import java.io.IOException
+import java.nio.channels.UnresolvedAddressException
 import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
@@ -169,7 +171,7 @@ class FiksClient(
                     },
                 )
             }
-        try {
+        runCatching {
             return client
                 .submitFormWithBinaryData(
                     ettersendelseUrl(fiksDigisosId, navEksternRefId, mottaker),
@@ -194,10 +196,9 @@ class FiksClient(
                         logger.info("Opplasting til fiks vellykket: ${it.status}")
                     }
                 }
-        } catch (e: Exception) {
-            logger.error("Feil ved opplasting til fiks: ${e.message}", e)
-            throw e
-        }
+        }.onFailure {
+            logger.error("Feil ved opplasting til fiks: ${it.message}", it)
+        }.getOrThrow()
     }
 
     suspend fun getSak(
@@ -243,11 +244,13 @@ class FiksClient(
                 }
             if (!response.status.isSuccess()) throw FiksGetKlagerException()
             response.body()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: FiksGetKlagerException) {
-            throw e
-        } catch (e: Exception) {
+        } catch (e: IOException) {
+            throw FiksGetKlagerException(e)
+        } catch (e: UnresolvedAddressException) {
+            throw FiksGetKlagerException(e)
+        } catch (e: ContentConvertException) {
+            throw FiksGetKlagerException(e)
+        } catch (e: NoTransformationFoundException) {
             throw FiksGetKlagerException(e)
         }
 

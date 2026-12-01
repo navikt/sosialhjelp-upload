@@ -18,12 +18,10 @@ fun Route.configureVedleggRoutes() {
     val vedleggService: VedleggService by application.dependencies
 
     route("/vedlegg") {
-        // Called machine-to-machine by sosialhjelp-soknad-api; uses TokenX auth.
         authenticate("tokenx") {
             route("/{navEksternRefId}") {
                 verifyNavEksternRefIdOwnershipByPid()
 
-                // GET /vedlegg/{navEksternRefId} — return JsonVedleggSpesifikasjon for the given soknadId.
                 get {
                     val navEksternRefId = call.parameters["navEksternRefId"]!!
                     val vedlegg = vedleggService.getVedleggByNavEksternRefId(navEksternRefId)

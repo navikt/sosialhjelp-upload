@@ -45,9 +45,8 @@ class VedleggService(
         )
 
     /**
-     * soknad-api calls this just before it submits. Mellomlagring must match the DB first.
-     * The exclusive lock covers reconcile and reading the spec only: soknad-api submits later,
-     * outside the lock, so an upload in between is not prevented here.
+     * soknad-api og innsyn-api (klage) låser på navEksternRefId mens vi henter vedlegg.json. Det kan i teorien
+     * komme inn nye filer eller slettinger mens vi henter filene etter at vedlegg.json er hentet.
      */
     suspend fun getVedleggByNavEksternRefId(navEksternRefId: String): VedleggSpesifikasjon =
         lock.exclusive(navEksternRefId) { reconcileAndBuildSpec(navEksternRefId) }

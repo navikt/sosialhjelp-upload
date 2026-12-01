@@ -1,5 +1,3 @@
-@file:Suppress("TooGenericExceptionCaught", "ThrowsCount")
-
 package no.nav.sosialhjelp.upload.submission
 
 import com.zaxxer.hikari.HikariConfig
@@ -85,6 +83,7 @@ class NavEksternRefIdLock(
                 throw timedOut(mode, e)
             }
         var lockAttempted = false
+        var lockAcquired = false
         try {
             connection.autoCommit = true
             connection.createStatement().use { it.execute("SET lock_timeout = '${timeout.inWholeMilliseconds}ms'") }
@@ -95,19 +94,24 @@ class NavEksternRefIdLock(
                 it.setString(2, navEksternRefId)
                 it.execute()
             }
+            lockAcquired = true
             return connection
         } catch (e: SQLException) {
             if (e.sqlState == LOCK_NOT_AVAILABLE) {
-                connection.close()
+                lockAttempted = false
                 throw timedOut(mode, e)
             }
-            if (lockAttempted) dataSource.evictConnection(connection) else connection.close()
-            throw e
-        } catch (e: Throwable) {
-            if (lockAttempted) dataSource.evictConnection(connection) else connection.close()
             throw e
         } finally {
-            sample.stop(meterRegistry.timer("upload.lock.wait", "mode", mode.tag()))
+            try {
+                when {
+                    lockAcquired -> Unit
+                    lockAttempted -> dataSource.evictConnection(connection)
+                    else -> connection.close()
+                }
+            } finally {
+                sample.stop(meterRegistry.timer("upload.lock.wait", "mode", mode.tag()))
+            }
         }
     }
 
@@ -118,14 +122,14 @@ class NavEksternRefIdLock(
     ) {
         val fn = if (mode == Mode.SHARED) "pg_advisory_unlock_shared" else "pg_advisory_unlock"
         val released =
-            try {
+            runCatching {
                 connection.prepareStatement("SELECT $fn(?, hashtext(?))").use {
                     it.setInt(1, LOCK_CLASS_ID)
                     it.setString(2, navEksternRefId)
                     it.executeQuery().use { rs -> rs.next() && rs.getBoolean(1) }
                 }
-            } catch (e: Exception) {
-                logger.error("Unlock failed for {}; evicting lock connection", navEksternRefId, e)
+            }.getOrElse {
+                logger.error("Unlock failed for {}; evicting lock connection", navEksternRefId, it)
                 false
             }
         if (released) {
