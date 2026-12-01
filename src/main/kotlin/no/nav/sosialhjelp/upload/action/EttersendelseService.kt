@@ -27,6 +27,7 @@ import no.nav.sosialhjelp.upload.submission.toDtos
 import no.nav.sosialhjelp.upload.upload.Upload
 import no.nav.sosialhjelp.upload.upload.UploadRepository
 import no.nav.sosialhjelp.upload.validation.SubmissionFilesMissingException
+import no.nav.sosialhjelp.upload.validation.SubmissionUploadsInProgressException
 import no.nav.sosialhjelp.upload.validation.SubmissionValidationCode
 import no.nav.sosialhjelp.upload.validation.SubmissionValidationException
 import no.nav.sosialhjelp.upload.validation.validateSubmissionUploads
@@ -94,8 +95,7 @@ class EttersendelseService(
         run {
             when (val result = mellomlagringReconciler.reconcile(navEksternRefId)) {
                 MellomlagringReconciler.Result.Clean -> {}
-                MellomlagringReconciler.Result.InProgress ->
-                    throw SubmissionValidationException(listOf(SubmissionValidationCode.UPLOADS_IN_PROGRESS))
+                MellomlagringReconciler.Result.InProgress -> throw SubmissionUploadsInProgressException()
                 is MellomlagringReconciler.Result.Missing ->
                     throw SubmissionFilesMissingException(result.toDtos())
             }
