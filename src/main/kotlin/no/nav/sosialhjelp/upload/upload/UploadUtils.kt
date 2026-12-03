@@ -4,6 +4,68 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
 
+private val knownFileExtensions =
+    setOf(
+        "pdf",
+        "doc",
+        "docx",
+        "docm",
+        "dot",
+        "dotx",
+        "odt",
+        "ott",
+        "rtf",
+        "txt",
+        "pages",
+        "wps",
+        "xls",
+        "xlsx",
+        "xlsm",
+        "xlsb",
+        "ods",
+        "csv",
+        "numbers",
+        "ppt",
+        "pptx",
+        "pptm",
+        "pps",
+        "ppsx",
+        "odp",
+        "key",
+        "jpg",
+        "jpeg",
+        "png",
+        "gif",
+        "bmp",
+        "tif",
+        "tiff",
+        "heic",
+        "heif",
+        "webp",
+        "svg",
+        "html",
+        "htm",
+        "xml",
+        "zip",
+        "rar",
+        "7z",
+        "eml",
+        "msg",
+        "mp3",
+        "mp4",
+        "mov",
+        "avi",
+    )
+
+internal fun String.sanitizeExtension(): String {
+    val extension = trim().lowercase()
+    return when {
+        extension.isEmpty() || extension == "none" -> "none"
+        extension in knownFileExtensions -> extension
+        else -> "unknown"
+    }
+}
+
 fun getSha512(data: ByteArray): String {
     val md = MessageDigest.getInstance("SHA-512")
     md.update(data)

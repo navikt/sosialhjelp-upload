@@ -39,7 +39,7 @@ class UploadProcessingService(
             withContext(ioDispatcher) {
                 dsl.transactionResult { tx -> uploadProcessingQueries.getUploadForProcessing(tx, uploadId) }
             }
-        val fileExtension = File(upload.filename).extension.lowercase().ifEmpty { "none" }
+        val fileExtension = File(upload.filename).extension.sanitizeExtension()
 
         withMdc(
             "fiksDigisosId" to upload.fiksDigisosId,
@@ -104,8 +104,9 @@ class UploadProcessingService(
         try {
             return when (val result = fileConversionService.convertIfNeeded(filename, mimeType, rawData)) {
                 is FileConversionService.ConversionResult.UnsupportedFiletype -> {
+                    val sanitizedExtension = result.extension.sanitizeExtension()
                     logger.info(
-                        "Upload $uploadId (*${result.extension}) rejected by Gotenberg: " +
+                        "Upload $uploadId (*$sanitizedExtension) rejected by Gotenberg: " +
                             "format not supported for conversion",
                     )
                     val validation = FileTypeValidation(result.extension)
@@ -113,8 +114,8 @@ class UploadProcessingService(
                         dsl.transaction { tx -> uploadProcessingQueries.addErrors(tx, uploadId, listOf(validation)) }
                     }
                     chunkAssemblyService.deleteGcsObjects(uploadId, composedKey)
-                    meterRegistry.counter("upload.gotenberg_unsupported", "extension", result.extension).increment()
-                    recordTimer(result.extension, "validation_failure", startTime)
+                    meterRegistry.counter("upload.gotenberg_unsupported", "extension", sanitizedExtension).increment()
+                    recordTimer(sanitizedExtension, "validation_failure", startTime)
                     null
                 }
                 is FileConversionService.ConversionResult.Success -> {
@@ -190,7 +191,7 @@ class UploadProcessingService(
         startTime: Long,
     ) {
         meterRegistry
-            .timer("upload.processing", "result", result, "extension", fileExtension)
+            .timer("upload.processing", "result", result, "extension", fileExtension.sanitizeExtension())
             .record(Duration.ofNanos(System.nanoTime() - startTime))
     }
 

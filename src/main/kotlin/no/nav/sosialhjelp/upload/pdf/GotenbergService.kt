@@ -7,6 +7,7 @@ import io.ktor.client.request.forms.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.server.plugins.di.annotations.Property
+import no.nav.sosialhjelp.upload.upload.sanitizeExtension
 import java.io.IOException
 
 class GotenbergService(
@@ -46,7 +47,9 @@ class GotenbergService(
         if (res.status == HttpStatusCode.BadRequest) {
             return GotenbergConversionResult.UnsupportedFiletype(extension)
         }
-        check(res.status.isSuccess()) { "Failed to convert file type $extension to PDF: ${res.status}" }
+        check(res.status.isSuccess()) {
+            "Failed to convert file type ${extension.sanitizeExtension()} to PDF: ${res.status}"
+        }
 
         return GotenbergConversionResult.Success(res.readRawBytes())
     }

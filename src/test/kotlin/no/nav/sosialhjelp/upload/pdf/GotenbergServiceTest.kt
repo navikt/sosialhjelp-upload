@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import kotlin.test.assertEquals
 
 class GotenbergServiceTest {
     private val pdfBytes = byteArrayOf(0x25, 0x50, 0x44, 0x46) // %PDF
@@ -73,5 +74,18 @@ class GotenbergServiceTest {
                 service.convertToPdf(byteArrayOf(1, 2, 3), "docx")
             }
             repeat(3) { server.takeRequest() }
+        }
+
+    @Test
+    fun `does not include an unknown extension in conversion errors`() =
+        runTest {
+            server.enqueue(MockResponse().newBuilder().code(403).build())
+
+            val error =
+                assertThrows<IllegalStateException> {
+                    service.convertToPdf(byteArrayOf(1, 2, 3), "12345678901")
+                }
+
+            assertEquals("Failed to convert file type unknown to PDF: 403 Client Error", error.message)
         }
 }

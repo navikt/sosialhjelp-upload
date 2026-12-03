@@ -16,6 +16,7 @@ import no.nav.sosialhjelp.upload.tus.storage.ChunkStorage
 import no.nav.sosialhjelp.upload.upload.ChunkAssemblyService
 import no.nav.sosialhjelp.upload.upload.UploadProcessingQueries
 import no.nav.sosialhjelp.upload.upload.UploadProcessingService
+import no.nav.sosialhjelp.upload.upload.sanitizeExtension
 import no.nav.sosialhjelp.upload.validation.UploadValidator
 import org.jooq.DSLContext
 import org.jooq.kotlin.coroutines.transactionCoroutine
@@ -100,7 +101,7 @@ class TusUploadService(
                         .create(tx, submissionId, filename, size, correlationId)
                         .also {
                             meterRegistry.counter("upload.created").increment()
-                            val extension = File(filename).extension.lowercase().ifEmpty { "none" }
+                            val extension = File(filename).extension.sanitizeExtension()
                             meterRegistry.counter("upload.file_extension", "extension", extension).increment()
                         }
                         ?: error("Failed to create upload record")
