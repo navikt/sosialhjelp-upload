@@ -1,6 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EttersendelsePdfGenerator.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">upload</a> &gt; <a href="index.source.html" class="el_package">no.nav.sosialhjelp.upload.pdf</a> &gt; <span class="el_source">EttersendelsePdfGenerator.kt</span></div><h1>EttersendelsePdfGenerator.kt</h1><pre class="source lang-java linenums">@file:Suppress(&quot;TooGenericExceptionCaught&quot;)
-
-package no.nav.sosialhjelp.upload.pdf
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EttersendelsePdfGenerator.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">upload</a> &gt; <a href="index.source.html" class="el_package">no.nav.sosialhjelp.upload.pdf</a> &gt; <span class="el_source">EttersendelsePdfGenerator.kt</span></div><h1>EttersendelsePdfGenerator.kt</h1><pre class="source lang-java linenums">package no.nav.sosialhjelp.upload.pdf
 
 import no.nav.sosialhjelp.upload.action.fiks.EttersendelseMottaker
 import org.apache.pdfbox.pdmodel.PDDocument
@@ -8,13 +6,13 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-<span class="fc" id="L11">data class PdfFil(</span>
-<span class="fc" id="L12">    val filnavn: String,</span>
+<span class="fc" id="L9">data class PdfFil(</span>
+<span class="fc" id="L10">    val filnavn: String,</span>
 )
 
-<span class="fc" id="L15">data class PdfMetadata(</span>
-<span class="fc" id="L16">    val type: String,</span>
-<span class="fc" id="L17">    val filer: List&lt;PdfFil&gt;,</span>
+<span class="fc" id="L13">data class PdfMetadata(</span>
+<span class="fc" id="L14">    val type: String,</span>
+<span class="fc" id="L15">    val filer: List&lt;PdfFil&gt;,</span>
 )
 
 object EttersendelsePdfGenerator {
@@ -23,47 +21,47 @@ object EttersendelsePdfGenerator {
         fodselsnummer: String,
         mottaker: EttersendelseMottaker,
     ): ByteArray =
-<span class="fc" id="L26">        try {</span>
-<span class="pc" id="L27">            PDDocument().use { document -&gt;</span>
-<span class="fc" id="L28">                val pdf = PdfGenerator(document)</span>
+<span class="pc" id="L24">        runCatching {</span>
+<span class="pc" id="L25">            PDDocument().use { document -&gt;</span>
+<span class="fc" id="L26">                val pdf = PdfGenerator(document)</span>
 
-<span class="fc" id="L30">                pdf.addCenteredH1Bold(&quot;Ettersendelse av vedlegg&quot;)</span>
-<span class="fc bfc" id="L31" title="All 2 branches covered.">                if (mottaker is EttersendelseMottaker.Klage) {</span>
-<span class="fc" id="L32">                    pdf.addCenteredH1Bold(&quot;Klage på søknad om økonomisk sosialhjelp&quot;)</span>
+<span class="fc" id="L28">                pdf.addCenteredH1Bold(&quot;Ettersendelse av vedlegg&quot;)</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">                if (mottaker is EttersendelseMottaker.Klage) {</span>
+<span class="fc" id="L30">                    pdf.addCenteredH1Bold(&quot;Klage på søknad om økonomisk sosialhjelp&quot;)</span>
                 } else {
-<span class="fc" id="L34">                    pdf.addCenteredH1Bold(&quot;Søknad om økonomisk sosialhjelp&quot;)</span>
+<span class="fc" id="L32">                    pdf.addCenteredH1Bold(&quot;Søknad om økonomisk sosialhjelp&quot;)</span>
                 }
 
+<span class="fc" id="L35">                pdf.addBlankLine()</span>
+<span class="fc" id="L36">                pdf.addSmallDividerLine()</span>
 <span class="fc" id="L37">                pdf.addBlankLine()</span>
-<span class="fc" id="L38">                pdf.addSmallDividerLine()</span>
-<span class="fc" id="L39">                pdf.addBlankLine()</span>
-<span class="fc" id="L40">                pdf.addCenteredH4Bold(fodselsnummer)</span>
-<span class="fc" id="L41">                pdf.addSmallDividerLine()</span>
+<span class="fc" id="L38">                pdf.addCenteredH4Bold(fodselsnummer)</span>
+<span class="fc" id="L39">                pdf.addSmallDividerLine()</span>
 
-<span class="fc" id="L43">                pdf.addBlankLine()</span>
+<span class="fc" id="L41">                pdf.addBlankLine()</span>
 
-<span class="fc" id="L45">                pdf.addText(&quot;Følgende vedlegg er sendt &quot; + formatLocalDateTime(LocalDateTime.now()))</span>
+<span class="fc" id="L43">                pdf.addText(&quot;Følgende vedlegg er sendt &quot; + formatLocalDateTime(LocalDateTime.now()))</span>
 
-<span class="fc" id="L47">                pdf.addBlankLine()</span>
-<span class="fc" id="L48">                pdf.addText(&quot;Type: &quot; + metadata.type)</span>
-<span class="fc" id="L49">                metadata.filer.forEach { fil -&gt;</span>
-<span class="fc" id="L50">                    pdf.addText(&quot;Filnavn: &quot; + fil.filnavn)</span>
-<span class="fc" id="L51">                }</span>
+<span class="fc" id="L45">                pdf.addBlankLine()</span>
+<span class="fc" id="L46">                pdf.addText(&quot;Type: &quot; + metadata.type)</span>
+<span class="fc" id="L47">                metadata.filer.forEach { fil -&gt;</span>
+<span class="fc" id="L48">                    pdf.addText(&quot;Filnavn: &quot; + fil.filnavn)</span>
+<span class="fc" id="L49">                }</span>
 
-<span class="fc" id="L53">                pdf.finish()</span>
-            }
-<span class="nc" id="L55">        } catch (e: Exception) {</span>
-<span class="pc" id="L56">            throw PdfGenerationException(&quot;Error while creating pdf&quot;, e)</span>
-<span class="fc" id="L57">        }</span>
+<span class="fc" id="L51">                pdf.finish()</span>
+<span class="fc" id="L52">            }</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">        }.getOrElse {</span>
+<span class="pc" id="L54">            throw PdfGenerationException(&quot;Error while creating pdf&quot;, it)</span>
+<span class="fc" id="L55">        }</span>
 }
 
 fun formatLocalDateTime(dato: LocalDateTime): String {
-<span class="fc" id="L61">    val datoFormatter = DateTimeFormatter.ofPattern(&quot;d. MMMM yyyy 'kl.' HH.mm&quot;, Locale.forLanguageTag(&quot;nb&quot;))</span>
-<span class="fc" id="L62">    return dato.format(datoFormatter)</span>
+<span class="fc" id="L59">    val datoFormatter = DateTimeFormatter.ofPattern(&quot;d. MMMM yyyy 'kl.' HH.mm&quot;, Locale.forLanguageTag(&quot;nb&quot;))</span>
+<span class="fc" id="L60">    return dato.format(datoFormatter)</span>
 }
 
-<span class="nc" id="L65">class PdfGenerationException(</span>
+<span class="nc" id="L63">class PdfGenerationException(</span>
     message: String,
     cause: Throwable,
-<span class="nc" id="L68">) : RuntimeException(message, cause)</span>
+<span class="nc" id="L66">) : RuntimeException(message, cause)</span>
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
