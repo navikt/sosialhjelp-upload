@@ -120,8 +120,7 @@ class FileUploadQueries {
         uploadId: UUID,
     ): Int {
         val submissionId =
-            getSubmissionIdFromUploadId(tx, uploadId)
-                ?: error("No submissionId for upload")
+            getSubmissionIdFromUploadId(tx, uploadId) ?: 0
         val deleted =
             tx
                 .dsl()
