@@ -8,6 +8,7 @@ import no.nav.sosialhjelp.upload.pdf.GotenbergConversionResult
 import no.nav.sosialhjelp.upload.pdf.GotenbergService
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 
 class FileConversionServiceTest {
     private val gotenbergService = mockk<GotenbergService>()
@@ -60,5 +61,20 @@ class FileConversionServiceTest {
                 FileConversionService.ConversionResult.Success("photo.jpeg", source, "image/jpeg", converted = false),
                 result,
             )
+        }
+
+    @Test
+    fun `passes through JFIF with a JPG filename`() =
+        runTest {
+            val source = byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte())
+
+            val result = service.convertIfNeeded("photo.jfif", "image/jpeg", source)
+
+            assertEquals(
+                FileConversionService.ConversionResult.Success("photo.jpg", source, "image/jpeg", converted = false),
+                result,
+            )
+            assertSame(source, (result as FileConversionService.ConversionResult.Success).data)
+            coVerify(exactly = 0) { gotenbergService.convertToPdf(any(), any()) }
         }
 }
