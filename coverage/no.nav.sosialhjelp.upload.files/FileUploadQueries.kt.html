@@ -120,16 +120,15 @@ import java.util.UUID
         uploadId: UUID,
     ): Int {
 <span class="fc" id="L122">        val submissionId =</span>
-<span class="pc bpc" id="L123" title="1 of 2 branches missed.">            getSubmissionIdFromUploadId(tx, uploadId)</span>
-<span class="nc" id="L124">                ?: error(&quot;No submissionId for upload&quot;)</span>
-<span class="fc" id="L125">        val deleted =</span>
-<span class="fc" id="L126">            tx</span>
-<span class="fc" id="L127">                .dsl()</span>
-<span class="fc" id="L128">                .delete(UPLOAD)</span>
-<span class="fc" id="L129">                .where(UPLOAD.ID.eq(uploadId))</span>
-<span class="fc" id="L130">                .execute()</span>
-<span class="fc" id="L131">        tx.dsl().execute(&quot;SELECT pg_notify('submission_update', ?)&quot;, submissionId.toString())</span>
-<span class="fc" id="L132">        return deleted</span>
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">            getSubmissionIdFromUploadId(tx, uploadId) ?: 0</span>
+<span class="fc" id="L124">        val deleted =</span>
+<span class="fc" id="L125">            tx</span>
+<span class="fc" id="L126">                .dsl()</span>
+<span class="fc" id="L127">                .delete(UPLOAD)</span>
+<span class="fc" id="L128">                .where(UPLOAD.ID.eq(uploadId))</span>
+<span class="fc" id="L129">                .execute()</span>
+<span class="fc" id="L130">        tx.dsl().execute(&quot;SELECT pg_notify('submission_update', ?)&quot;, submissionId.toString())</span>
+<span class="fc" id="L131">        return deleted</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
