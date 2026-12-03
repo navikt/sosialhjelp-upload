@@ -89,6 +89,62 @@ class StaleSubmissionCleanupServiceIntegrationTest {
     private fun submissionExists(submissionId: UUID) =
         dsl.selectFrom(SUBMISSION).where(SUBMISSION.ID.eq(submissionId)).fetchOne()
 
+    private fun setCreatedAt(
+        submissionId: UUID,
+        createdAt: OffsetDateTime,
+    ) {
+        dsl
+            .update(SUBMISSION)
+            .set(SUBMISSION.CREATED_AT, createdAt)
+            .where(SUBMISSION.ID.eq(submissionId))
+            .execute()
+    }
+
+    @Test
+    fun `old empty submissions with automatic cleanup are deleted`() {
+        val submissionId = createMockSubmission(dsl, automaticCleanup = true)
+        setCreatedAt(submissionId, OffsetDateTime.now().minusHours(2))
+
+        runBlocking { cleanupService(Duration.ofHours(1)).runCleanup() }
+
+        assertNull(submissionExists(submissionId))
+        coVerify(exactly = 0) { mellomlagringClient.deleteFile(any(), any(), any()) }
+    }
+
+    @Test
+    fun `recent empty submissions are kept`() {
+        val submissionId = createMockSubmission(dsl, automaticCleanup = true)
+
+        runBlocking { cleanupService(Duration.ofHours(1)).runCleanup() }
+
+        assertNotNull(submissionExists(submissionId))
+    }
+
+    @Test
+    fun `old empty submissions without an explicit cleanup opt-in are kept`() {
+        val disabled = createMockSubmission(dsl, automaticCleanup = false)
+        val undecided = createMockSubmission(dsl, automaticCleanup = null)
+        val old = OffsetDateTime.now().minusHours(2)
+        setCreatedAt(disabled, old)
+        setCreatedAt(undecided, old)
+
+        runBlocking { cleanupService(Duration.ofHours(1)).runCleanup() }
+
+        assertNotNull(submissionExists(disabled))
+        assertNotNull(submissionExists(undecided))
+    }
+
+    @Test
+    fun `recent upload activity keeps an old submission`() {
+        val submissionId = createMockSubmission(dsl, automaticCleanup = true)
+        setCreatedAt(submissionId, OffsetDateTime.now().minusHours(2))
+        insertUpload(submissionId, updatedAt = OffsetDateTime.now())
+
+        runBlocking { cleanupService(Duration.ofHours(1)).runCleanup() }
+
+        assertNotNull(submissionExists(submissionId))
+    }
+
     @Test
     fun `stale submissions are deleted after retention period`() {
         val navEksternRefId = UUID.randomUUID().toString()
