@@ -7,19 +7,11 @@ import org.jooq.Configuration
 import java.time.OffsetDateTime
 import java.util.UUID
 
-/**
- * DB queries for the TUS protocol layer: creating uploads, tracking chunk offsets,
- * ownership checks, and deletion.
- */
 class TusUploadQueries {
     class OffsetMismatchException(
         message: String,
     ) : RuntimeException(message)
 
-    /**
-     * Returns the new upload id, or null if (submissionId, correlationId) already exists
-     * (a retried creation request). Use [findIdByCorrelationId] to get the existing one.
-     */
     fun create(
         tx: Configuration,
         submissionId: UUID,
@@ -74,18 +66,12 @@ class TusUploadQueries {
             .fetchSingle()
             .let { it.get(UPLOAD.UPLOAD_OFFSET)!! to it.get(UPLOAD.SIZE)!! }
 
-    /**
-     * Updates the upload offset after a chunk is received.
-     * Throws [OffsetMismatchException] if the current offset doesn't match [expectedOffset].
-     * The actual chunk bytes are written to GCS by the caller; only metadata is tracked here.
-     */
     fun appendChunk(
         tx: Configuration,
         uploadId: UUID,
         expectedOffset: Long,
         chunkSize: Int,
     ): Pair<Long, Long> {
-        // Lock the row to serialize concurrent chunk uploads to the same upload ID.
         tx
             .dsl()
             .select(UPLOAD.ID)
@@ -118,10 +104,6 @@ class TusUploadQueries {
         return totalSize to newOffset
     }
 
-    /**
-     * Atomically claims an upload for processing by transitioning PENDING → PROCESSING.
-     * Returns true if this caller claimed it, false if already claimed or processed.
-     */
     fun claimForProcessing(
         tx: Configuration,
         uploadId: UUID,

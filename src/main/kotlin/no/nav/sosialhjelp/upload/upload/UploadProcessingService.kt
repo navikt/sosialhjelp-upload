@@ -25,7 +25,7 @@ class UploadProcessingService(
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
 
-    @Suppress("LongParameterList", "TooGenericExceptionCaught")
+    @Suppress("TooGenericExceptionCaught")
     suspend fun process(uploadId: UUID) {
         val upload =
             withContext(ioDispatcher) {

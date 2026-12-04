@@ -1,16 +1,12 @@
-@file:Suppress("ReturnCount", "CyclomaticComplexMethod")
+@file:Suppress("ReturnCount")
 
 package no.nav.sosialhjelp.upload.files
 
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.content.PartData
-import io.ktor.http.content.forEachPart
-import io.ktor.server.application.application
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.principal
 import io.ktor.server.plugins.di.dependencies
 import io.ktor.server.request.header
-import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
@@ -18,56 +14,10 @@ import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
-import io.ktor.utils.io.readBuffer
-import kotlinx.io.readByteArray
-import kotlinx.serialization.Serializable
 import no.nav.sosialhjelp.upload.common.toUploadMetadata
-import no.nav.sosialhjelp.upload.status.dto.UploadDto
 import no.nav.sosialhjelp.upload.status.dto.toDto
-import no.nav.sosialhjelp.upload.validation.MAX_FILE_SIZE
-import no.nav.sosialhjelp.upload.validation.ValidationCode
-import java.io.IOException
 
-private const val FORM_HEADROOM = 64L * 1024
-private const val MAX_BODY = MAX_FILE_SIZE + FORM_HEADROOM
-private const val MAX_FIELD_VALUE = 1024
-
-// Whitelister hvilke felter vi leser fra multipart
-private val ACCEPTED_FIELDS =
-    setOf("contextId", "correlationId", "fiksDigisosId", "navEksternRefId", "kategori", "automaticCleanup")
-
-@Serializable
-data class FileUploadResponse(
-    val upload: UploadDto,
-    val submissionId: String,
-)
-
-@Serializable
-data class FileValidationResponse(
-    val validations: List<ValidationCode>,
-)
-
-@Serializable
-data class FileFailedResponse(
-    val stage: String,
-)
-
-private sealed interface MultipartResult {
-    class Ok(
-        val fields: Map<String, String>,
-        val filename: String,
-        val data: ByteArray,
-    ) : MultipartResult
-
-    data object TooLarge : MultipartResult
-
-    data object MultipleFiles : MultipartResult
-
-    data object MissingFile : MultipartResult
-
-    data object Malformed : MultipartResult
-}
-
+@Suppress("CyclomaticComplexMethod")
 fun Route.configureFileRoutes() {
     post {
         val fileUploadService: FileUploadService by call.application.dependencies
@@ -125,51 +75,5 @@ fun Route.configureFileRoutes() {
     }
 }
 
-private suspend fun RoutingContext.tooLarge() =
+suspend fun RoutingContext.tooLarge() =
     call.respondText("For stor forespørsel", status = HttpStatusCode.PayloadTooLarge)
-
-private suspend fun RoutingContext.parseMultipart(): MultipartResult {
-    val fields = mutableMapOf<String, String>()
-    var filename: String? = null
-    var data: ByteArray? = null
-    var problem: MultipartResult? = null
-    try {
-        call.receiveMultipart(formFieldLimit = MAX_BODY).forEachPart { part ->
-            try {
-                // After the first problem, remaining parts are only disposed.
-                if (problem != null) return@forEachPart
-                when (part) {
-                    is PartData.FormItem ->
-                        if (part.value.toByteArray().size > MAX_FIELD_VALUE) {
-                            problem = MultipartResult.TooLarge
-                        } else {
-                            part.name?.takeIf { it in ACCEPTED_FIELDS }?.let { fields[it] = part.value }
-                        }
-                    is PartData.FileItem ->
-                        if (data != null) {
-                            problem = MultipartResult.MultipleFiles
-                        } else {
-                            val bytes = part.provider().readBuffer(MAX_BODY + 1).readByteArray()
-                            if (bytes.size > MAX_BODY) {
-                                problem = MultipartResult.TooLarge
-                            } else {
-                                filename = part.originalFileName
-                                data = bytes
-                            }
-                        }
-                    else -> Unit
-                }
-            } finally {
-                part.release()
-            }
-        }
-    } catch (e: IOException) {
-        // Ktor reports an oversized part as an IOException mentioning 'formFieldLimit'.
-        val limitExceeded = e.message?.contains("formFieldLimit") == true
-        return if (limitExceeded) MultipartResult.TooLarge else MultipartResult.Malformed
-    }
-    problem?.let { return it }
-    val name = filename
-    val bytes = data
-    return if (name == null || bytes == null) MultipartResult.MissingFile else MultipartResult.Ok(fields, name, bytes)
-}

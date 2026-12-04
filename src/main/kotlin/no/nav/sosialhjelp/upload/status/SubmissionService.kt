@@ -34,7 +34,6 @@ class SubmissionService(
         }
     }
 
-    /** Read-only lookup: returns null when no submission exists. Throws if owned by another user. */
     suspend fun find(
         contextId: String,
         personIdent: String,

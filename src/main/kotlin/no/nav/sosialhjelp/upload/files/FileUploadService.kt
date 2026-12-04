@@ -48,10 +48,6 @@ sealed interface FileUploadResult {
 
 private const val UNIQUE_VIOLATION = "23505"
 
-/**
- * Synchronous upload: store the file in mellomlagring first, then insert the row.
- * A failure after storage leaves an orphan file (deleted on a later reconcile), never a row without a file.
- */
 class FileUploadService(
     private val validator: UploadValidator,
     private val submissionResolver: SubmissionResolver,
@@ -112,9 +108,8 @@ class FileUploadService(
             return FileUploadResult.Rejected(listOf(ValidationCode.TOTAL_SIZE_TOO_LARGE))
         }
 
-        // Shared lock only from storage until the row commits: reconcile (exclusive) can then never see
-        // the stored file without its row and delete it as an orphan, while slow ClamAV/Gotenberg work
-        // runs unlocked without holding a lock-pool connection.
+        // Shared lock på navEksternRefId mens vi laster opp fila og lagrer metadata i databasen.
+        // Stopper reconciler fra å slette fila som en orphan mens vi laster opp.
         return lock.shared(resolved.navEksternRefId) {
             storeAndInsert(uploadId, filename, data.size.toLong(), correlationId, prepared, resolved)
         }
@@ -163,13 +158,7 @@ class FileUploadService(
         return FileUploadResult.Stored(upload, resolved.submissionId, replay = false)
     }
 
-    /**
-     * Row first, then file: a failure in between leaves an orphan file (healed by reconcile),
-     * never a row pointing at nothing. Idempotent: a missing row is a no-op.
-     */
     suspend fun delete(uploadId: UUID) {
-        // Read navEksternRefId outside the lock (it is write-once), then delete row + file under the
-        // shared lock so a reconcile never lists the file after its row is gone.
         val navEksternRefId =
             withContext(ioDispatcher) {
                 dsl.transactionResult { tx -> fileUploadQueries.findUpload(tx, uploadId) }
