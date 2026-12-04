@@ -1,7 +1,9 @@
 package no.nav.sosialhjelp.upload.action.fiks
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import io.ktor.client.call.NoTransformationFoundException
 import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.ContentConvertException
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -16,6 +18,8 @@ import no.nav.sosialhjelp.upload.texas.TexasClient
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.IOException
+import java.net.ServerSocket
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -105,6 +109,48 @@ class FiksClientTest {
                     .build(),
             )
             assertFailsWith<FiksGetKlagerException> { fiksClient.getKlager(UUID.randomUUID().toString(), "user-token") }
+        }
+
+    @Test
+    fun `malformed complaint response is reported as Fiks error`() =
+        runTest {
+            fiksServer.enqueue(
+                MockResponse()
+                    .newBuilder()
+                    .code(200)
+                    .addHeader("Content-Type", "application/json")
+                    .body("invalid json")
+                    .build(),
+            )
+
+            val error = assertFailsWith<FiksGetKlagerException> { fiksClient.getKlager("id", "user-token") }
+            assertTrue(error.cause is ContentConvertException)
+        }
+
+    @Test
+    fun `unexpected complaint response content type is reported as Fiks error`() =
+        runTest {
+            fiksServer.enqueue(
+                MockResponse()
+                    .newBuilder()
+                    .code(200)
+                    .addHeader("Content-Type", "text/plain")
+                    .body("unexpected response")
+                    .build(),
+            )
+
+            val error = assertFailsWith<FiksGetKlagerException> { fiksClient.getKlager("id", "user-token") }
+            assertTrue(error.cause is NoTransformationFoundException)
+        }
+
+    @Test
+    fun `complaint connection failure is reported as Fiks error`() =
+        runTest {
+            val port = ServerSocket(0).use { it.localPort }
+            val unavailableClient = FiksClient("http://127.0.0.1:$port", null, null, texasClient)
+
+            val error = assertFailsWith<FiksGetKlagerException> { unavailableClient.getKlager("id", "user-token") }
+            assertTrue(error.cause is IOException)
         }
 
     private fun assertVedleggJson(

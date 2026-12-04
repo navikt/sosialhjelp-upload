@@ -68,8 +68,11 @@ import no.nav.sosialhjelp.upload.database.generated.tables.references.UPLOAD
 import no.nav.sosialhjelp.upload.module
 import no.nav.sosialhjelp.upload.status.dto.SubmissionState
 import no.nav.sosialhjelp.upload.status.dto.UploadDto
+import no.nav.sosialhjelp.upload.testutils.InMemoryMellomlagring
 import no.nav.sosialhjelp.upload.testutils.JwtTestUtils
 import no.nav.sosialhjelp.upload.testutils.PostgresTestContainer
+import no.nav.sosialhjelp.upload.validation.SubmissionConflictResponse
+import no.nav.sosialhjelp.upload.validation.SubmissionValidationCode
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import org.junit.jupiter.api.AfterAll
@@ -89,9 +92,11 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Suppress("LargeClass")
 class UploadFlowIntegrationTest {
     private val jwksServer = MockWebServer()
-    private val mellomlagringClient = mockk<MellomlagringClient>(relaxed = true)
+    private var mellomlagring = InMemoryMellomlagring()
+    private val mellomlagringClient get() = mellomlagring.client
     private val fiksClient = mockk<FiksClient>(relaxed = true)
 
     @BeforeAll
@@ -116,7 +121,8 @@ class UploadFlowIntegrationTest {
 
     @BeforeEach
     fun resetMocks() {
-        clearMocks(mellomlagringClient, fiksClient)
+        mellomlagring = InMemoryMellomlagring()
+        clearMocks(fiksClient)
     }
 
     private fun appConfig() =
@@ -296,7 +302,7 @@ class UploadFlowIntegrationTest {
             val contextId = UUID.randomUUID().toString()
             val token = JwtTestUtils.issueToken()
             val filId = UUID.randomUUID()
-            coEvery { mellomlagringClient.uploadFile(any(), any(), any(), any()) } returns filId
+            mellomlagring.nextFilIds += filId
 
             createMockSubmission(PostgresTestContainer.dsl, contextId)
 
@@ -322,7 +328,7 @@ class UploadFlowIntegrationTest {
             val contextId = UUID.randomUUID().toString()
             val token = JwtTestUtils.issueToken()
             val filId = UUID.randomUUID()
-            coEvery { mellomlagringClient.uploadFile(any(), any(), any(), any()) } returns filId
+            mellomlagring.nextFilIds += filId
 
             createMockSubmission(PostgresTestContainer.dsl, contextId)
             val uploadId = tusUpload(client, contextId, minimalPdf(), token)
@@ -353,7 +359,7 @@ class UploadFlowIntegrationTest {
             val filId = UUID.randomUUID()
             val fiksDigisosId = UUID.randomUUID().toString()
 
-            coEvery { mellomlagringClient.uploadFile(any(), any(), any(), any()) } returns filId
+            mellomlagring.nextFilIds += filId
 
             val mockSak = mockk<DigisosSak> { every { kommunenummer } returns "0301" }
             coEvery { fiksClient.getSak(fiksDigisosId, any()) } returns mockSak
@@ -385,12 +391,55 @@ class UploadFlowIntegrationTest {
         }
 
     @Test
+    fun `submit returns conflict while a TUS upload is pending`() =
+        appTest {
+            val contextId = UUID.randomUUID().toString()
+            val token = JwtTestUtils.issueToken()
+            val fiksDigisosId = UUID.randomUUID().toString()
+            val submissionId = createMockSubmission(PostgresTestContainer.dsl, contextId)
+            coEvery { fiksClient.getSak(fiksDigisosId, any()) } returns
+                mockk<DigisosSak> { every { kommunenummer } returns "0301" }
+
+            val createResp =
+                client.post("/sosialhjelp/upload/tus/files") {
+                    header("Authorization", "Bearer $token")
+                    header("Tus-Resumable", "1.0.0")
+                    header("Upload-Length", "100")
+                    header(
+                        "Upload-Metadata",
+                        "filename ${base64("test.pdf")}, contextId ${base64(contextId)}, " +
+                            "fiksDigisosId ${base64(fiksDigisosId)}",
+                    )
+                }
+            assertEquals(HttpStatusCode.Created, createResp.status)
+            val uploadId = UUID.fromString(assertNotNull(createResp.headers["Location"]).substringAfterLast("/"))
+
+            val submitResp =
+                client.post("/sosialhjelp/upload/submission/$submissionId/submit") {
+                    header("Authorization", "Bearer $token")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"fiksDigisosId":"$fiksDigisosId","metadata":{"type":"dok","tilleggsinfo":"info"}}""")
+                }
+
+            assertEquals(HttpStatusCode.Conflict, submitResp.status)
+            assertEquals(
+                SubmissionConflictResponse(listOf(SubmissionValidationCode.UPLOADS_IN_PROGRESS)),
+                Json.decodeFromString<SubmissionConflictResponse>(submitResp.bodyAsText()),
+            )
+            val upload =
+                PostgresTestContainer.dsl
+                    .selectFrom(UPLOAD)
+                    .where(UPLOAD.ID.eq(uploadId))
+                    .fetchOne()
+            assertEquals("PENDING", upload?.get(UPLOAD.PROCESSING_STATUS))
+            coVerify(exactly = 0) { fiksClient.uploadEttersendelse(any(), any(), any(), any(), any(), any()) }
+        }
+
+    @Test
     fun `DELETE submission removes submission and its mellomlagring files`() =
         appTest {
             val contextId = UUID.randomUUID().toString()
             val token = JwtTestUtils.issueToken()
-            coEvery { mellomlagringClient.uploadFile(any(), any(), any(), any()) } returns UUID.randomUUID()
-            coEvery { mellomlagringClient.deleteFile(any(), any(), any()) } returns Unit
 
             val submissionId = createMockSubmission(PostgresTestContainer.dsl, contextId)
             val uploadId = tusUpload(client, contextId, minimalPdf(), token)
@@ -430,7 +479,6 @@ class UploadFlowIntegrationTest {
             val fiksDigisosId = UUID.randomUUID().toString()
             val klageId = UUID.randomUUID()
 
-            coEvery { mellomlagringClient.uploadFile(any(), any(), any(), any()) } returns UUID.randomUUID()
             coEvery { fiksClient.uploadEttersendelse(any(), any(), any(), any(), any(), any()) } returns
                 mockk<HttpResponse> { every { status } returns HttpStatusCode.OK }
 
@@ -545,7 +593,7 @@ class UploadFlowIntegrationTest {
             val filId = UUID.randomUUID()
             val fiksDigisosId = UUID.randomUUID().toString()
 
-            coEvery { mellomlagringClient.uploadFile(any(), any(), any(), any()) } returns filId
+            mellomlagring.nextFilIds += filId
 
             val mockSak = mockk<DigisosSak> { every { kommunenummer } returns "0301" }
             coEvery { fiksClient.getSak(fiksDigisosId, any()) } returns mockSak
@@ -603,7 +651,7 @@ class UploadFlowIntegrationTest {
             val contextId = UUID.randomUUID().toString()
             val token = JwtTestUtils.issueToken()
             val filId = UUID.randomUUID()
-            coEvery { mellomlagringClient.uploadFile(any(), any(), any(), any()) } returns filId
+            mellomlagring.nextFilIds += filId
 
             createMockSubmission(PostgresTestContainer.dsl, contextId)
 
@@ -631,7 +679,7 @@ class UploadFlowIntegrationTest {
             val contextId = UUID.randomUUID().toString()
             val token = JwtTestUtils.issueToken()
             val filId = UUID.randomUUID()
-            coEvery { mellomlagringClient.uploadFile(any(), any(), any(), any()) } returns filId
+            mellomlagring.nextFilIds += filId
 
             createMockSubmission(PostgresTestContainer.dsl, contextId)
 
@@ -663,8 +711,7 @@ class UploadFlowIntegrationTest {
             val token = JwtTestUtils.issueToken()
             val fiksDigisosId = UUID.randomUUID().toString()
 
-            coEvery { mellomlagringClient.uploadFile(any(), any(), any(), any()) } returnsMany
-                listOf(UUID.randomUUID(), UUID.randomUUID())
+            mellomlagring.nextFilIds += listOf(UUID.randomUUID(), UUID.randomUUID())
 
             val mockSak = mockk<DigisosSak> { every { kommunenummer } returns "0301" }
             coEvery { fiksClient.getSak(fiksDigisosId, any()) } returns mockSak
@@ -719,8 +766,7 @@ class UploadFlowIntegrationTest {
             val token = JwtTestUtils.issueToken()
             val fiksDigisosId = UUID.randomUUID().toString()
 
-            coEvery { mellomlagringClient.uploadFile(any(), any(), any(), any()) } returnsMany
-                listOf(UUID.randomUUID(), UUID.randomUUID())
+            mellomlagring.nextFilIds += listOf(UUID.randomUUID(), UUID.randomUUID())
 
             val mockSak = mockk<DigisosSak> { every { kommunenummer } returns "0301" }
             coEvery { fiksClient.getSak(fiksDigisosId, any()) } returns mockSak
