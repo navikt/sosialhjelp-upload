@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory
 import java.util.UUID
 
 /**
- * Makes Fiks mellomlagring the source of truth for which files exist, right before a submit.
+ * Sørger for at mellomlagringen er fasiten på hvilke filer som er lastet opp.
  *
  * - A file without a row is an orphan and is deleted. Fiks rejects an innsending when
  *   mellomlagring holds extra files.

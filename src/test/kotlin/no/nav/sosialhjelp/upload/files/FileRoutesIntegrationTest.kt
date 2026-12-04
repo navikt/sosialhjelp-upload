@@ -1,21 +1,34 @@
 package no.nav.sosialhjelp.upload.files
 
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
 import io.ktor.client.request.delete
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.auth.Authentication
+import io.ktor.server.auth.authenticate
+import io.ktor.server.auth.jwt.JWTPrincipal
+import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.config.MapApplicationConfig
 import io.ktor.server.plugins.di.dependencies
+import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.writeFully
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -38,16 +51,22 @@ import no.nav.sosialhjelp.upload.database.generated.tables.references.UPLOAD
 import no.nav.sosialhjelp.upload.module
 import no.nav.sosialhjelp.upload.testutils.JwtTestUtils
 import no.nav.sosialhjelp.upload.testutils.PostgresTestContainer
+import no.nav.sosialhjelp.upload.validation.MAX_FILE_SIZE
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
+import org.jooq.DSLContext
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import java.io.ByteArrayOutputStream
+import java.io.EOFException
+import java.io.IOException
+import java.security.interfaces.RSAPublicKey
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -256,7 +275,134 @@ class FileRoutesIntegrationTest {
                     },
                 ) { header("Authorization", "Bearer ${JwtTestUtils.issueToken()}") }
             assertEquals(HttpStatusCode.BadRequest, resp.status)
+            assertEquals("Kun én fil per forespørsel", resp.bodyAsText())
             coVerify(exactly = 0) { mellomlagringClient.uploadFile(any(), any(), any(), any()) }
+        }
+
+    private fun multipartTest(block: suspend ApplicationTestBuilder.(FileUploadService) -> Unit) =
+        testApplication {
+            val service = mockk<FileUploadService>()
+            application {
+                dependencies.provide<FileUploadService> { service }
+                dependencies.provide<DSLContext> { mockk() }
+                dependencies.provide<FileUploadQueries> { mockk() }
+                install(Authentication) {
+                    jwt("test") {
+                        val algorithm = Algorithm.RSA256(JwtTestUtils.keyPair.public as RSAPublicKey, null)
+                        verifier(JWT.require(algorithm).build())
+                        validate { JWTPrincipal(it.payload) }
+                    }
+                }
+                routing { authenticate("test") { configureFileRoutes() } }
+            }
+            block(service)
+        }
+
+    private suspend fun ApplicationTestBuilder.postMultipart(body: ByteArray) =
+        client.post("/") {
+            header("Authorization", "Bearer ${JwtTestUtils.issueToken()}")
+            setBody(
+                object : OutgoingContent.WriteChannelContent() {
+                    override val contentType = ContentType.MultiPart.FormData.withParameter("boundary", "test-boundary")
+
+                    override suspend fun writeTo(channel: ByteWriteChannel) {
+                        channel.writeFully(body)
+                    }
+                },
+            )
+        }
+
+    private fun multipart(vararg parts: String): ByteArray =
+        (parts.joinToString("") { "--test-boundary\r\n$it\r\n" } + "--test-boundary--\r\n").toByteArray()
+
+    private fun field(
+        name: String,
+        value: String,
+    ) = "Content-Disposition: form-data; name=\"$name\"\r\n\r\n$value"
+
+    private fun file(filename: String? = "test.pdf") =
+        "Content-Disposition: form-data; name=\"file\"" +
+            (filename?.let { "; filename=\"$it\"" } ?: "") + "\r\n\r\ncontent"
+
+    @Test
+    fun `multipart requires a file`() =
+        multipartTest { service ->
+            val response = postMultipart(multipart(field("contextId", "context")))
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertEquals("Mangler filen", response.bodyAsText())
+            coVerify(exactly = 0) { service.upload(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `multipart rejects an oversized field before a later file`() =
+        multipartTest { service ->
+            val response = postMultipart(multipart(field("unknown", "ø".repeat(513)), file(), file()))
+            assertEquals(HttpStatusCode.PayloadTooLarge, response.status)
+            assertEquals("For stor forespørsel", response.bodyAsText())
+            coVerify(exactly = 0) { service.upload(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `multipart rejects multiple files without a content length`() =
+        multipartTest { service ->
+            val response = postMultipart(multipart(file(), file()))
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertEquals("Kun én fil per forespørsel", response.bodyAsText())
+            coVerify(exactly = 0) { service.upload(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `multipart oversized file without a content length fails in ktor parser`() =
+        multipartTest { service ->
+            assertFailsWith<IOException> {
+                postMultipart(multipart(file() + "x".repeat(MAX_FILE_SIZE + 64 * 1024)))
+            }
+            coVerify(exactly = 0) { service.upload(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `multipart without a filename requires a file`() =
+        multipartTest { service ->
+            val response = postMultipart(multipart(file(null)))
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertEquals("Mangler filen", response.bodyAsText())
+            coVerify(exactly = 0) { service.upload(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `multipart with truncated headers fails in ktor parser`() =
+        multipartTest { service ->
+            assertFailsWith<EOFException> {
+                postMultipart("--test-boundary\r\nContent-Disposition: form-data; name=\"file\"".toByteArray())
+            }
+            coVerify(exactly = 0) { service.upload(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `multipart ignores unknown fields and uses the last repeated field`() =
+        multipartTest { service ->
+            val correlationId = UUID.randomUUID()
+            coEvery { service.upload(any(), any(), any(), any(), any()) } returns FileUploadResult.Forbidden
+            val response =
+                postMultipart(
+                    multipart(
+                        field("unknown", "ø".repeat(512)),
+                        field("contextId", "first"),
+                        field("contextId", "second"),
+                        field("correlationId", correlationId.toString()),
+                        file(),
+                    ),
+                )
+            assertEquals(HttpStatusCode.Forbidden, response.status, response.bodyAsText())
+            coVerify(exactly = 1) {
+                service.upload(
+                    match { it.contextId == "second" && it.filename == "test.pdf" },
+                    correlationId,
+                    any(),
+                    any(),
+                    any(),
+                )
+            }
         }
 
     @Test
