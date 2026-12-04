@@ -14,8 +14,7 @@ fun Map<String, String>.toUploadMetadata(): Result<UploadMetadata> {
     val fiksDigisosId = this["fiksDigisosId"]
     val navEksternRefId = this["navEksternRefId"]
     val kategori = this["kategori"]
-    // Default false: en manglende eller ugyldig verdi skal aldri kunne føre til at
-    // vedlegg slettes automatisk. Se V1.15__add_automatic_cleanup.sql.
+
     val automaticCleanup = this["automaticCleanup"]?.equals("true", ignoreCase = true) ?: false
 
     return Result.success(

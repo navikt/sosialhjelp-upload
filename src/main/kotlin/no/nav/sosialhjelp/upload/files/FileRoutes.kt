@@ -32,8 +32,7 @@ private const val FORM_HEADROOM = 64L * 1024
 private const val MAX_BODY = MAX_FILE_SIZE + FORM_HEADROOM
 private const val MAX_FIELD_VALUE = 1024
 
-// Only these form fields are read. Anything else is ignored, so a client cannot make us retain
-// arbitrarily many fields (chunked requests have no Content-Length to reject up front).
+// Whitelister hvilke felter vi leser fra multipart
 private val ACCEPTED_FIELDS =
     setOf("contextId", "correlationId", "fiksDigisosId", "navEksternRefId", "kategori", "automaticCleanup")
 
