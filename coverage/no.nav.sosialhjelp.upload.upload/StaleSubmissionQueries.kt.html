@@ -20,7 +20,7 @@ import java.util.UUID
     /**
      * Returns submissions that have opted in to automatic cleanup, whose uploads have all reached
      * a terminal state (not PENDING or PROCESSING) and whose last upload activity was before
-     * [cutoff].
+     * [cutoff]. Submissions without uploads are considered idle since their creation.
      *
      * Submissions with `automatic_cleanup = false` are never returned. Those are owned by another
      * service (søknadsflyten: sosialhjelp-soknad-api) which decides when they may be deleted.
@@ -33,17 +33,17 @@ import java.util.UUID
 <span class="fc" id="L33">            .dsl()</span>
 <span class="fc" id="L34">            .select(SUBMISSION.ID, SUBMISSION.NAV_EKSTERN_REF_ID, SUBMISSION.KATEGORI)</span>
 <span class="fc" id="L35">            .from(SUBMISSION)</span>
-<span class="fc" id="L36">            .join(UPLOAD)</span>
+<span class="fc" id="L36">            .leftJoin(UPLOAD)</span>
 <span class="fc" id="L37">            .on(UPLOAD.SUBMISSION_ID.eq(SUBMISSION.ID))</span>
 <span class="fc" id="L38">            .where(SUBMISSION.AUTOMATIC_CLEANUP.isTrue)</span>
-<span class="fc" id="L39">            .groupBy(SUBMISSION.ID, SUBMISSION.NAV_EKSTERN_REF_ID, SUBMISSION.KATEGORI)</span>
+<span class="fc" id="L39">            .groupBy(SUBMISSION.ID, SUBMISSION.NAV_EKSTERN_REF_ID, SUBMISSION.KATEGORI, SUBMISSION.CREATED_AT)</span>
 <span class="fc" id="L40">            .having(</span>
                 DSL
-<span class="fc" id="L42">                    .max(UPLOAD.UPDATED_AT)</span>
+<span class="fc" id="L42">                    .coalesce(DSL.max(UPLOAD.UPDATED_AT), SUBMISSION.CREATED_AT)</span>
 <span class="fc" id="L43">                    .lt(cutoff)</span>
 <span class="fc" id="L44">                    .and(</span>
                         DSL
-<span class="fc" id="L46">                            .count()</span>
+<span class="fc" id="L46">                            .count(UPLOAD.ID)</span>
 <span class="fc" id="L47">                            .filterWhere(</span>
 <span class="fc" id="L48">                                UPLOAD.PROCESSING_STATUS.`in`(&quot;PENDING&quot;, &quot;PROCESSING&quot;),</span>
 <span class="fc" id="L49">                            ).eq(0),</span>
