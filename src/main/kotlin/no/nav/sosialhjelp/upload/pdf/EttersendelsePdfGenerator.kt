@@ -1,5 +1,3 @@
-@file:Suppress("TooGenericExceptionCaught")
-
 package no.nav.sosialhjelp.upload.pdf
 
 import no.nav.sosialhjelp.upload.action.fiks.EttersendelseMottaker
@@ -23,7 +21,7 @@ object EttersendelsePdfGenerator {
         fodselsnummer: String,
         mottaker: EttersendelseMottaker,
     ): ByteArray =
-        try {
+        runCatching {
             PDDocument().use { document ->
                 val pdf = PdfGenerator(document)
 
@@ -52,8 +50,8 @@ object EttersendelsePdfGenerator {
 
                 pdf.finish()
             }
-        } catch (e: Exception) {
-            throw PdfGenerationException("Error while creating pdf", e)
+        }.getOrElse {
+            throw PdfGenerationException("Error while creating pdf", it)
         }
 }
 
