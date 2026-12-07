@@ -23,8 +23,8 @@ import java.util.UUID
         contextId: String,
         personIdent: String,
     ): UUID? {
-<span class="fc bfc" id="L26" title="All 2 branches covered.">        if (isOwnedByAnotherUser(tx, contextId, personIdent)) {</span>
-<span class="fc" id="L27">            throw SubmissionOwnedByAnotherUserException()</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">        if (isOwnedByAnotherUser(tx, contextId, personIdent)) {</span>
+<span class="nc" id="L27">            throw SubmissionOwnedByAnotherUserException()</span>
         }
 <span class="fc" id="L29">        return tx</span>
 <span class="fc" id="L30">            .dsl()</span>
@@ -125,7 +125,7 @@ import java.util.UUID
 <span class="nc" id="L125">                .execute()</span>
         }
 
-<span class="fc" id="L128">        when (attributes.automaticCleanup) {</span>
+<span class="pc" id="L128">        when (attributes.automaticCleanup) {</span>
 <span class="fc bfc" id="L129" title="All 2 branches covered.">            null -&gt; Unit</span>
 <span class="fc bfc" id="L130" title="All 2 branches covered.">            true -&gt;</span>
 <span class="fc" id="L131">                tx</span>
@@ -135,7 +135,7 @@ import java.util.UUID
 <span class="fc" id="L135">                    .where(identifiesSubmission.and(SUBMISSION.AUTOMATIC_CLEANUP.isNull))</span>
 <span class="fc" id="L136">                    .execute()</span>
 
-<span class="fc" id="L138">            false -&gt;</span>
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">            false -&gt;</span>
 <span class="fc" id="L139">                tx</span>
 <span class="fc" id="L140">                    .dsl()</span>
 <span class="fc" id="L141">                    .update(SUBMISSION)</span>

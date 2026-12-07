@@ -93,7 +93,7 @@ import org.jooq.impl.TableImpl
     /**
      * The column &lt;code&gt;public.submission.created_at&lt;/code&gt;.
      */
-<span class="fc" id="L96">    val CREATED_AT: TableField&lt;SubmissionRecord, OffsetDateTime?&gt; = createField(DSL.name(&quot;created_at&quot;), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false).defaultValue(DSL.field(DSL.raw(&quot;now()&quot;), SQLDataType.TIMESTAMPWITHTIMEZONE)), this, &quot;&quot;)</span>
+<span class="pc" id="L96">    val CREATED_AT: TableField&lt;SubmissionRecord, OffsetDateTime?&gt; = createField(DSL.name(&quot;created_at&quot;), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false).defaultValue(DSL.field(DSL.raw(&quot;now()&quot;), SQLDataType.TIMESTAMPWITHTIMEZONE)), this, &quot;&quot;)</span>
 
     /**
      * The column &lt;code&gt;public.submission.fiks_digisos_id&lt;/code&gt;.

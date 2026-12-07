@@ -14,7 +14,7 @@ import no.nav.sosialhjelp.upload.upload.SubmissionDeletionService
 import no.nav.sosialhjelp.upload.verifySubmissionOwnership
 import java.util.UUID
 
-<span class="pc bpc" id="L17" title="22 of 26 branches missed.">@Serializable</span>
+<span class="pc bpc" id="L17" title="16 of 20 branches missed.">@Serializable</span>
 <span class="fc" id="L18">data class Metadata(</span>
 <span class="fc" id="L19">    val type: String,</span>
 <span class="fc" id="L20">    val tilleggsinfo: String,</span>
@@ -23,7 +23,7 @@ import java.util.UUID
 <span class="fc" id="L23">    val hendelsereferanse: String? = null,</span>
 <span class="fc" id="L24">)</span>
 
-<span class="pc bpc" id="L26" title="14 of 18 branches missed.">@Serializable</span>
+<span class="pc bpc" id="L26" title="10 of 14 branches missed.">@Serializable</span>
 <span class="nc" id="L27">data class SubmitInput(</span>
 <span class="pc" id="L28">    val fiksDigisosId: String? = null,</span>
 <span class="pc" id="L29">    val klageId: String? = null,</span>
@@ -58,8 +58,8 @@ fun Route.configureActionRoutes() {
 <span class="pc bpc" id="L58" title="2 of 4 branches missed.">                call.request.header(&quot;Authorization&quot;)?.removePrefix(&quot;Bearer &quot;)</span>
 <span class="nc" id="L59">                    ?: return@post call.respond(HttpStatusCode.Unauthorized)</span>
 <span class="fc" id="L60">            val result =</span>
-<span class="pc bpc" id="L61" title="1 of 2 branches missed.">                withMdc(&quot;fiksDigisosId&quot; to fiksDigisosId) {</span>
-<span class="fc" id="L62">                    ettersendelseService.upload(</span>
+<span class="pc bpc" id="L61" title="2 of 5 branches missed.">                withMdc(&quot;fiksDigisosId&quot; to fiksDigisosId) {</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">                    ettersendelseService.upload(</span>
 <span class="fc" id="L63">                        input.metadata,</span>
 <span class="fc" id="L64">                        fiksDigisosId = fiksDigisosId,</span>
 <span class="fc" id="L65">                        token,</span>

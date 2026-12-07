@@ -1,19 +1,16 @@
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TusUploadService.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">upload</a> &gt; <a href="index.source.html" class="el_package">no.nav.sosialhjelp.upload.tus</a> &gt; <span class="el_source">TusUploadService.kt</span></div><h1>TusUploadService.kt</h1><pre class="source lang-java linenums">@file:Suppress(&quot;LongParameterList&quot;, &quot;TooGenericExceptionCaught&quot;)
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TusUploadService.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">upload</a> &gt; <a href="index.source.html" class="el_package">no.nav.sosialhjelp.upload.tus</a> &gt; <span class="el_source">TusUploadService.kt</span></div><h1>TusUploadService.kt</h1><pre class="source lang-java linenums">@file:Suppress(&quot;LongParameterList&quot;)
 
 package no.nav.sosialhjelp.upload.tus
 
 import io.micrometer.core.instrument.MeterRegistry
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import no.nav.sosialhjelp.upload.action.fiks.FiksClient
 import no.nav.sosialhjelp.upload.action.fiks.MellomlagringClient
 import no.nav.sosialhjelp.upload.common.withMdc
-import no.nav.sosialhjelp.upload.files.FileUploadQueries
-import no.nav.sosialhjelp.upload.submission.NavEksternRefIdLock
-import no.nav.sosialhjelp.upload.submission.SubmissionResolver
 import no.nav.sosialhjelp.upload.tus.TusSubmissionQueries.SubmissionOwnedByAnotherUserException
 import no.nav.sosialhjelp.upload.tus.storage.ChunkStorage
 import no.nav.sosialhjelp.upload.upload.ChunkAssemblyService
@@ -27,156 +24,175 @@ import org.slf4j.LoggerFactory
 import java.io.File
 import java.util.UUID
 
-<span class="fc" id="L30">class TusUploadService(</span>
-<span class="fc" id="L31">    private val tusUploadQueries: TusUploadQueries,</span>
-<span class="fc" id="L32">    private val fileUploadQueries: FileUploadQueries,</span>
-<span class="fc" id="L33">    private val submissionResolver: SubmissionResolver,</span>
-<span class="fc" id="L34">    private val uploadProcessingQueries: UploadProcessingQueries,</span>
-<span class="fc" id="L35">    private val dsl: DSLContext,</span>
-<span class="fc" id="L36">    private val validator: UploadValidator,</span>
-<span class="fc" id="L37">    private val mellomlagringClient: MellomlagringClient,</span>
-<span class="fc" id="L38">    private val chunkStorage: ChunkStorage,</span>
-<span class="fc" id="L39">    private val chunkAssemblyService: ChunkAssemblyService,</span>
-<span class="fc" id="L40">    private val uploadProcessingService: UploadProcessingService,</span>
-<span class="fc" id="L41">    private val processingScope: CoroutineScope,</span>
-<span class="fc" id="L42">    private val meterRegistry: MeterRegistry,</span>
-<span class="fc" id="L43">    private val lock: NavEksternRefIdLock,</span>
-<span class="fc" id="L44">    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,</span>
-<span class="fc" id="L45">) {</span>
-<span class="fc" id="L46">    private val logger = LoggerFactory.getLogger(this::class.java)</span>
+<span class="fc" id="L27">class TusUploadService(</span>
+<span class="fc" id="L28">    private val tusUploadQueries: TusUploadQueries,</span>
+<span class="fc" id="L29">    private val tusSubmissionQueries: TusSubmissionQueries,</span>
+<span class="fc" id="L30">    private val uploadProcessingQueries: UploadProcessingQueries,</span>
+<span class="fc" id="L31">    private val dsl: DSLContext,</span>
+<span class="fc" id="L32">    private val validator: UploadValidator,</span>
+<span class="fc" id="L33">    private val fiksClient: FiksClient,</span>
+<span class="fc" id="L34">    private val mellomlagringClient: MellomlagringClient,</span>
+<span class="fc" id="L35">    private val chunkStorage: ChunkStorage,</span>
+<span class="fc" id="L36">    private val chunkAssemblyService: ChunkAssemblyService,</span>
+<span class="fc" id="L37">    private val uploadProcessingService: UploadProcessingService,</span>
+<span class="fc" id="L38">    private val processingScope: CoroutineScope,</span>
+<span class="fc" id="L39">    private val meterRegistry: MeterRegistry,</span>
+<span class="fc" id="L40">    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,</span>
+<span class="fc" id="L41">) {</span>
+<span class="fc" id="L42">    private val logger = LoggerFactory.getLogger(this::class.java)</span>
 
-<span class="fc" id="L48">    suspend fun create(</span>
+    suspend fun create(
         metadata: TusMetadata,
         size: Long,
         personident: String,
         token: String,
     ): UUID {
-<span class="fc" id="L54">        val filename = metadata.filename</span>
-<span class="fc" id="L55">        return try {</span>
-<span class="fc" id="L56">            val resolved = submissionResolver.resolve(metadata, personident, token)</span>
-<span class="pc bpc" id="L57" title="1 of 2 branches missed.">            dsl.transactionCoroutine { tx -&gt;</span>
-<span class="fc" id="L58">                val created =</span>
-<span class="fc" id="L59">                    tusUploadQueries.create(tx, resolved.submissionId, filename, size, metadata.correlationId)</span>
-<span class="fc bfc" id="L60" title="All 2 branches covered.">                if (created == null) {</span>
-                    // Retried creation request: the upload already exists, so return it.
-<span class="pc bpc" id="L62" title="1 of 2 branches missed.">                    val correlationId = metadata.correlationId ?: error(&quot;Failed to create upload record&quot;)</span>
-<span class="pc bpc" id="L63" title="1 of 2 branches missed.">                    return@transactionCoroutine tusUploadQueries.findIdByCorrelationId(</span>
-<span class="fc" id="L64">                        tx,</span>
-<span class="fc" id="L65">                        resolved.submissionId,</span>
-<span class="fc" id="L66">                        correlationId,</span>
-<span class="nc" id="L67">                    ) ?: error(&quot;Failed to create upload record&quot;)</span>
+<span class="fc" id="L50">        val contextId = metadata.contextId</span>
+<span class="fc" id="L51">        val filename = metadata.filename</span>
+<span class="fc" id="L52">        val fiksDigisosId = metadata.fiksDigisosId</span>
+<span class="fc" id="L53">        val navEksternRefId = metadata.navEksternRefId</span>
+<span class="fc" id="L54">        val kategori = metadata.kategori</span>
+<span class="fc" id="L55">        val correlationId = metadata.correlationId</span>
+<span class="fc" id="L56">        return try {</span>
+<span class="pc bpc" id="L57" title="2 of 3 branches missed.">            dsl.transactionCoroutine { tx -&gt;</span>
+                // Acquire a per-fiksDigisosId advisory lock before deriving navEksternRefId.
+                // This serializes concurrent upload creations for the same case across all
+                // service instances, preventing two submissions from reading the same Fiks
+                // state and deriving the same navEksternRefId.
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                if (fiksDigisosId != null) {</span>
+<span class="fc" id="L63">                    tusSubmissionQueries.acquireAdvisoryLock(tx, fiksDigisosId)</span>
                 }
-<span class="fc" id="L69">                meterRegistry.counter(&quot;upload.created&quot;).increment()</span>
-<span class="fc" id="L70">                val extension = File(filename).extension.sanitizeExtension()</span>
-<span class="fc" id="L71">                meterRegistry.counter(&quot;upload.file_extension&quot;, &quot;extension&quot;, extension).increment()</span>
-<span class="fc" id="L72">                val validations = validator.validate(filename, fileSize = size)</span>
-<span class="fc bfc" id="L73" title="All 4 branches covered.">                if (validations.isNotEmpty()) {</span>
-<span class="fc" id="L74">                    uploadProcessingQueries.addErrors(tx, created, validations)</span>
+
+<span class="fc" id="L66">                val submissionId =</span>
+<span class="fc" id="L67">                    tusSubmissionQueries.getOrCreateSubmission(</span>
+<span class="fc" id="L68">                        tx,</span>
+<span class="fc" id="L69">                        contextId,</span>
+<span class="fc" id="L70">                        personident,</span>
+<span class="fc" id="L71">                        TusSubmissionQueries.SubmissionAttributes(</span>
+<span class="fc" id="L72">                            fiksDigisosId = fiksDigisosId,</span>
+<span class="fc" id="L73">                            kategori = kategori,</span>
+<span class="fc" id="L74">                            automaticCleanup = metadata.automaticCleanup,</span>
+                        ),
+                    )
+
+<span class="fc" id="L78">                val eksternRef =</span>
+                    // If navEksternRefId is already set on this submission (e.g. a second
+                    // upload on the same contextId), reuse it without calling Fiks.
+<span class="pc bpc" id="L81" title="1 of 6 branches missed.">                    tusSubmissionQueries.getNavEksternRefIdByContextId(tx, contextId)</span>
+<span class="fc" id="L82">                        ?: navEksternRefId</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">                        ?: fiksDigisosId?.let {</span>
+                            // Read the highest navEksternRefId stored locally for this
+                            // fiksDigisosId. This accounts for other in-flight submissions
+                            // that have been created locally but not yet submitted to Fiks,
+                            // and therefore don't appear in ettersendtInfoNAV.ettersendelser.
+<span class="fc" id="L88">                            val localMax = tusSubmissionQueries.getMaxNavEksternRefIdForFiksDigisosId(tx, it)</span>
+                            // We intentionally call Fiks inside a DB transaction to keep the
+                            // lock → read-from-Fiks → write sequence atomic. The risk of
+                            // holding a DB connection across a network call is accepted here
+                            // because contention on the same fiksDigisosId is expected to be
+                            // near zero in practice (fiksDigisosId is unique per application).
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">                            fiksClient.getNewNavEksternRefId(it, token, localMax)</span>
+                        }
+<span class="nc" id="L96">                        ?: error(&quot;Verken navEksternRefId eller fiksDigisosId tilgjengelig&quot;)</span>
+
+<span class="fc" id="L98">                tusSubmissionQueries.setNavEksternRefId(tx, submissionId, eksternRef)</span>
+<span class="fc" id="L99">                val uploadId =</span>
+<span class="pc bpc" id="L100" title="1 of 2 branches missed.">                    tusUploadQueries</span>
+<span class="fc" id="L101">                        .create(tx, submissionId, filename, size, correlationId)</span>
+<span class="fc" id="L102">                        .also {</span>
+<span class="fc" id="L103">                            meterRegistry.counter(&quot;upload.created&quot;).increment()</span>
+<span class="fc" id="L104">                            val extension = File(filename).extension.sanitizeExtension()</span>
+<span class="fc" id="L105">                            meterRegistry.counter(&quot;upload.file_extension&quot;, &quot;extension&quot;, extension).increment()</span>
+<span class="fc" id="L106">                        }</span>
+<span class="nc" id="L107">                        ?: error(&quot;Failed to create upload record&quot;)</span>
+<span class="fc" id="L108">                val validations = validator.validate(filename, fileSize = size)</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">                if (validations.isNotEmpty()) {</span>
+<span class="fc" id="L110">                    uploadProcessingQueries.addErrors(tx, uploadId, validations)</span>
                 }
-<span class="fc" id="L76">                created</span>
+<span class="fc" id="L112">                uploadId</span>
             }
-<span class="fc" id="L78">        } catch (_: SubmissionOwnedByAnotherUserException) {</span>
-<span class="fc" id="L79">            throw UploadForbiddenException(&quot;Document is owned by another user&quot;)</span>
+<span class="fc" id="L114">        } catch (_: SubmissionOwnedByAnotherUserException) {</span>
+<span class="fc" id="L115">            throw UploadForbiddenException(&quot;Document is owned by another user&quot;)</span>
         }
     }
 
     suspend fun getUploadInfo(uploadId: UUID): Pair&lt;Long, Long&gt; =
-<span class="fc" id="L84">        withContext(ioDispatcher) {</span>
-<span class="fc" id="L85">            dsl.transactionResult { tx -&gt;</span>
-<span class="fc" id="L86">                tusUploadQueries.getUploadInfo(tx, uploadId)</span>
-<span class="fc" id="L87">            }</span>
-<span class="fc" id="L88">        }</span>
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">        withContext(ioDispatcher) {</span>
+<span class="fc" id="L121">            dsl.transactionResult { tx -&gt;</span>
+<span class="fc" id="L122">                tusUploadQueries.getUploadInfo(tx, uploadId)</span>
+<span class="fc" id="L123">            }</span>
+<span class="fc" id="L124">        }</span>
 
-<span class="fc" id="L90">    suspend fun appendChunk(</span>
+<span class="fc" id="L126">    suspend fun appendChunk(</span>
         uploadId: UUID,
         expectedOffset: Long,
         data: ByteArray,
     ): Long {
-<span class="fc" id="L95">        val chunkKey = &quot;uploads/$uploadId-chunk-$expectedOffset&quot;</span>
-<span class="fc" id="L96">        chunkStorage.writeChunk(chunkKey, data)</span>
+<span class="fc" id="L131">        val chunkKey = &quot;uploads/$uploadId-chunk-$expectedOffset&quot;</span>
+<span class="fc" id="L132">        chunkStorage.writeChunk(chunkKey, data)</span>
 
-<span class="fc" id="L98">        val (totalSize, newOffset) =</span>
-<span class="fc" id="L99">            withContext(ioDispatcher) {</span>
-<span class="fc" id="L100">                dsl.transactionResult { tx -&gt;</span>
+<span class="fc" id="L134">        val (totalSize, newOffset) =</span>
+<span class="pc bpc" id="L135" title="1 of 2 branches missed.">            withContext(ioDispatcher) {</span>
+<span class="fc" id="L136">                dsl.transactionResult { tx -&gt;</span>
                     // Throws OffsetMismatchException if offset doesn't match (→ 409 in route)
-<span class="fc" id="L102">                    tusUploadQueries.appendChunk(tx, uploadId, expectedOffset, data.size)</span>
-<span class="fc" id="L103">                }</span>
+<span class="fc" id="L138">                    tusUploadQueries.appendChunk(tx, uploadId, expectedOffset, data.size)</span>
+<span class="fc" id="L139">                }</span>
             }
-<span class="fc" id="L105">        meterRegistry.summary(&quot;upload.chunk.bytes&quot;).record(data.size.toDouble())</span>
+<span class="fc" id="L141">        meterRegistry.summary(&quot;upload.chunk.bytes&quot;).record(data.size.toDouble())</span>
 
-<span class="fc bfc" id="L107" title="All 2 branches covered.">        if (newOffset == totalSize) {</span>
-<span class="fc" id="L108">            val claimed =</span>
-<span class="fc" id="L109">                withContext(ioDispatcher) {</span>
-<span class="fc" id="L110">                    dsl.transactionResult { tx -&gt; tusUploadQueries.claimForProcessing(tx, uploadId) }</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (newOffset == totalSize) {</span>
+<span class="fc" id="L144">            val claimed =</span>
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">                withContext(ioDispatcher) {</span>
+<span class="fc" id="L146">                    dsl.transactionResult { tx -&gt; tusUploadQueries.claimForProcessing(tx, uploadId) }</span>
                 }
-<span class="fc bfc" id="L112" title="All 2 branches covered.">            if (claimed) {</span>
-<span class="fc" id="L113">                logger.info(&quot;Upload $uploadId complete — launching background processing&quot;)</span>
-<span class="fc" id="L114">                processingScope.launch {</span>
-<span class="fc" id="L115">                    try {</span>
-<span class="fc" id="L116">                        uploadProcessingService.process(uploadId)</span>
-<span class="nc" id="L117">                    } catch (e: CancellationException) {</span>
-<span class="nc" id="L118">                        throw e</span>
-<span class="nc" id="L119">                    } catch (e: Exception) {</span>
-<span class="nc" id="L120">                        logger.error(&quot;Unhandled error processing upload $uploadId&quot;, e)</span>
-                    }
-<span class="fc" id="L122">                }</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">            if (claimed) {</span>
+<span class="fc" id="L149">                logger.info(&quot;Upload $uploadId complete — launching background processing&quot;)</span>
+<span class="pc bpc" id="L150" title="1 of 3 branches missed.">                processingScope.launch {</span>
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">                    runCatching { uploadProcessingService.process(uploadId) }</span>
+<span class="pc bpc" id="L152" title="1 of 2 branches missed.">                        .onFailure { logger.error(&quot;Unhandled error processing upload $uploadId&quot;, it) }</span>
+<span class="fc" id="L153">                }</span>
             } else {
-<span class="fc" id="L124">                logger.info(&quot;Upload $uploadId already claimed for processing, skipping&quot;)</span>
+<span class="fc" id="L155">                logger.info(&quot;Upload $uploadId already claimed for processing, skipping&quot;)</span>
             }
         }
 
-<span class="fc" id="L128">        return newOffset</span>
+<span class="fc" id="L159">        return newOffset</span>
     }
 
-<span class="fc" id="L131">    suspend fun delete(uploadId: UUID) {</span>
-<span class="fc" id="L132">        val upload =</span>
-<span class="fc" id="L133">            withContext(ioDispatcher) {</span>
-<span class="fc" id="L134">                dsl.transactionResult { tx -&gt; fileUploadQueries.getUpload(tx, uploadId) }</span>
+<span class="fc" id="L162">    suspend fun delete(uploadId: UUID) {</span>
+<span class="fc" id="L163">        val upload =</span>
+<span class="pc bpc" id="L164" title="1 of 2 branches missed.">            withContext(ioDispatcher) {</span>
+<span class="fc" id="L165">                dsl.transactionResult { tx -&gt; tusUploadQueries.getUpload(tx, uploadId) }</span>
             }
-<span class="fc" id="L136">        val filId = upload.filId</span>
-<span class="fc" id="L137">        val navEksternRefId = upload.navEksternRefId</span>
+<span class="fc" id="L167">        val filId = upload.filId</span>
+<span class="fc" id="L168">        val navEksternRefId = upload.navEksternRefId</span>
 
-<span class="fc" id="L139">        withMdc(&quot;navEksternRefId&quot; to navEksternRefId) {</span>
-<span class="pc bpc" id="L140" title="1 of 2 branches missed.">            if (navEksternRefId == null) {</span>
-<span class="nc" id="L141">                deleteFileThenRow(uploadId, filId, null)</span>
-            } else {
-                // Shared lock: a reconcile must not list between the file delete and the row delete.
-<span class="fc" id="L144">                lock.shared(navEksternRefId) { deleteFileThenRow(uploadId, filId, navEksternRefId) }</span>
-            }
-<span class="fc" id="L146">        }</span>
-<span class="fc" id="L147">    }</span>
-
-    private suspend fun deleteFileThenRow(
-        uploadId: UUID,
-        filId: UUID?,
-        navEksternRefId: String?,
-    ) {
-<span class="fc" id="L154">        run {</span>
-<span class="pc bpc" id="L155" title="1 of 4 branches missed.">            if (filId != null &amp;&amp; navEksternRefId != null) {</span>
-<span class="fc" id="L156">                runCatching {</span>
-<span class="fc" id="L157">                    mellomlagringClient.deleteFile(navEksternRefId, filId, throwOnError = true)</span>
-<span class="fc bfc" id="L158" title="All 2 branches covered.">                }.onFailure { e -&gt;</span>
-<span class="fc" id="L159">                    throw MellomlagringDeleteException(</span>
-<span class="fc" id="L160">                        &quot;Mellomlagring delete failed&quot;,</span>
-<span class="fc" id="L161">                        e,</span>
+<span class="fc" id="L170">        withMdc(&quot;navEksternRefId&quot; to navEksternRefId) {</span>
+<span class="pc bpc" id="L171" title="1 of 4 branches missed.">            if (filId != null &amp;&amp; navEksternRefId != null) {</span>
+<span class="fc" id="L172">                runCatching {</span>
+<span class="fc" id="L173">                    mellomlagringClient.deleteFile(navEksternRefId, filId, throwOnError = true)</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">                }.onFailure { e -&gt;</span>
+<span class="fc" id="L175">                    throw MellomlagringDeleteException(</span>
+<span class="fc" id="L176">                        &quot;Mellomlagring delete failed&quot;,</span>
+<span class="fc" id="L177">                        e,</span>
                     )
                 }
             }
 
-<span class="fc" id="L166">            withContext(ioDispatcher) {</span>
-<span class="fc" id="L167">                dsl.transactionResult { tx -&gt; fileUploadQueries.deleteUpload(tx, uploadId) }</span>
+<span class="pc bpc" id="L182" title="1 of 2 branches missed.">            withContext(ioDispatcher) {</span>
+<span class="fc" id="L183">                dsl.transactionResult { tx -&gt; tusUploadQueries.deleteUpload(tx, uploadId) }</span>
             }
-<span class="fc" id="L169">            chunkAssemblyService.deleteGcsObjects(uploadId)</span>
-<span class="fc" id="L170">        }</span>
-<span class="fc" id="L171">    }</span>
+<span class="fc" id="L185">            chunkAssemblyService.deleteGcsObjects(uploadId)</span>
+<span class="fc" id="L186">        }</span>
+<span class="fc" id="L187">    }</span>
 
-<span class="fc" id="L173">    class UploadForbiddenException(</span>
+<span class="fc" id="L189">    class UploadForbiddenException(</span>
         message: String,
-<span class="fc" id="L175">    ) : RuntimeException(message)</span>
+<span class="fc" id="L191">    ) : RuntimeException(message)</span>
 
-<span class="fc" id="L177">    class MellomlagringDeleteException(</span>
+<span class="fc" id="L193">    class MellomlagringDeleteException(</span>
         message: String,
         cause: Throwable,
-<span class="fc" id="L180">    ) : RuntimeException(message, cause)</span>
+<span class="fc" id="L196">    ) : RuntimeException(message, cause)</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

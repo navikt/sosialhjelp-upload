@@ -185,7 +185,7 @@ import java.io.InputStream
         font: PDFont,
         arabicFont: PDFont,
     ): List&lt;Pair&lt;String, Boolean&gt;&gt; {
-<span class="pc bpc" id="L188" title="2 of 4 branches missed.">        if (text.isEmpty()) return emptyList()</span>
+<span class="pc bpc" id="L188" title="1 of 2 branches missed.">        if (text.isEmpty()) return emptyList()</span>
 <span class="fc" id="L189">        val runs = mutableListOf&lt;Pair&lt;String, Boolean&gt;&gt;()</span>
 <span class="fc" id="L190">        val sb = StringBuilder()</span>
 <span class="fc" id="L191">        var currentIsArabic = isArabicCodePoint(text.codePointAt(0))</span>
@@ -214,19 +214,19 @@ import java.io.InputStream
 <span class="fc" id="L214">                sb.append(cpStr)</span>
             } else {
 <span class="fc" id="L216">                logger.debug(&quot;No glyph for U+{} in font, replacing with '?'&quot;, cp.toString(16).uppercase())</span>
-<span class="pc bpc" id="L217" title="2 of 6 branches missed.">                if (sb.isEmpty() || sb.last() != '?') sb.append('?')</span>
+<span class="pc bpc" id="L217" title="1 of 4 branches missed.">                if (sb.isEmpty() || sb.last() != '?') sb.append('?')</span>
             }
 <span class="fc" id="L219">            i += charCount</span>
         }
-<span class="pc bpc" id="L221" title="2 of 4 branches missed.">        if (sb.isNotEmpty()) runs.add(sb.toString() to currentIsArabic)</span>
+<span class="pc bpc" id="L221" title="1 of 2 branches missed.">        if (sb.isNotEmpty()) runs.add(sb.toString() to currentIsArabic)</span>
 <span class="fc" id="L222">        return runs</span>
     }
 
     private fun isArabicCodePoint(cp: Int): Boolean =
-<span class="fc bfc" id="L226" title="All 6 branches covered.">        cp in 0x0600..0x06FF ||</span>
-<span class="pc bpc" id="L227" title="2 of 6 branches missed.">            cp in 0x0750..0x077F ||</span>
-<span class="pc bpc" id="L228" title="2 of 6 branches missed.">            cp in 0xFB50..0xFDFF ||</span>
-<span class="pc bpc" id="L229" title="2 of 6 branches missed.">            cp in 0xFE70..0xFEFF</span>
+<span class="fc bfc" id="L226" title="All 4 branches covered.">        cp in 0x0600..0x06FF ||</span>
+<span class="pc bpc" id="L227" title="1 of 4 branches missed.">            cp in 0x0750..0x077F ||</span>
+<span class="pc bpc" id="L228" title="1 of 4 branches missed.">            cp in 0xFB50..0xFDFF ||</span>
+<span class="pc bpc" id="L229" title="1 of 4 branches missed.">            cp in 0xFE70..0xFEFF</span>
 
     private fun continueOnNewPage() {
 <span class="nc" id="L232">        document.addPage(currentPage)</span>
@@ -244,7 +244,7 @@ import java.io.InputStream
 <span class="fc" id="L244">        var text: String? = inputText</span>
 <span class="fc" id="L245">        val lines: MutableList&lt;String&gt; = ArrayList()</span>
 <span class="fc" id="L246">        var lastSpace = -1</span>
-<span class="pc bpc" id="L247" title="1 of 6 branches missed.">        while (!text.isNullOrEmpty()) {</span>
+<span class="pc bpc" id="L247" title="1 of 4 branches missed.">        while (!text.isNullOrEmpty()) {</span>
 <span class="fc" id="L248">            var spaceIndex = text.indexOf(' ', lastSpace + 1)</span>
 <span class="fc bfc" id="L249" title="All 2 branches covered.">            if (spaceIndex &lt; 0) spaceIndex = text.length</span>
 <span class="fc" id="L250">            val subString = text.substring(0, spaceIndex)</span>

@@ -60,7 +60,7 @@ private val knownFileExtensions =
 internal fun String.sanitizeExtension(): String {
 <span class="fc" id="L61">    val extension = trim().lowercase()</span>
 <span class="fc" id="L62">    return when {</span>
-<span class="fc bfc" id="L63" title="All 6 branches covered.">        extension.isEmpty() || extension == &quot;none&quot; -&gt; &quot;none&quot;</span>
+<span class="fc bfc" id="L63" title="All 4 branches covered.">        extension.isEmpty() || extension == &quot;none&quot; -&gt; &quot;none&quot;</span>
 <span class="fc bfc" id="L64" title="All 2 branches covered.">        extension in knownFileExtensions -&gt; extension</span>
 <span class="fc" id="L65">        else -&gt; &quot;unknown&quot;</span>
     }
@@ -92,6 +92,6 @@ internal fun makeUniqueMellomlagringFilename(
 <span class="fc" id="L92">    val extension = file.extension</span>
 <span class="fc" id="L93">    val baseName = file.nameWithoutExtension.take(50)</span>
 <span class="fc" id="L94">    val uuidSuffix = uploadId.toString().substringBefore('-')</span>
-<span class="pc bpc" id="L95" title="2 of 4 branches missed.">    return if (extension.isNotEmpty()) &quot;$baseName-$uuidSuffix.$extension&quot; else &quot;$baseName-$uuidSuffix&quot;</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">    return if (extension.isNotEmpty()) &quot;$baseName-$uuidSuffix.$extension&quot; else &quot;$baseName-$uuidSuffix&quot;</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -21,7 +21,7 @@ interface EncryptionService {
 <span class="nc" id="L21">    override suspend fun encryptBytes(data: ByteArray): ByteArray {</span>
 <span class="nc" id="L22">        val cert = fiksClient.fetchPublicKey()</span>
 <span class="nc" id="L23">        logger.debug(&quot;Krypterer ${data.size} bytes&quot;)</span>
-<span class="nc" id="L24">        return withContext(cpuDispatcher) {</span>
+<span class="nc bnc" id="L24" title="All 2 branches missed.">        return withContext(cpuDispatcher) {</span>
 <span class="nc" id="L25">            kryptering.krypterData(data, cert, Security.getProvider(&quot;BC&quot;))</span>
         }
     }

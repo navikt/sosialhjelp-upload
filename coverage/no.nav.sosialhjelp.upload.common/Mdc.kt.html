@@ -21,7 +21,7 @@ import org.slf4j.MDC
 <span class="fc" id="L21">    val previous = pairs.associate { (key, _) -&gt; key to MDC.get(key) }</span>
 <span class="fc bfc" id="L22" title="All 2 branches covered.">    pairs.forEach { (key, value) -&gt; value?.let { MDC.put(key, it) } }</span>
 <span class="fc" id="L23">    return try {</span>
-<span class="fc" id="L24">        withContext(MDCContext()) { block() }</span>
+<span class="pc bpc" id="L24" title="1 of 5 branches missed.">        withContext(MDCContext()) { block() }</span>
     } finally {
 <span class="fc bfc" id="L26" title="All 2 branches covered.">        previous.forEach { (key, old) -&gt; if (old == null) MDC.remove(key) else MDC.put(key, old) }</span>
     }

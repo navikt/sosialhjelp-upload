@@ -21,7 +21,7 @@ import java.util.UUID
 <span class="fc" id="L21">val VerifiedSubmissionId = AttributeKey&lt;UUID&gt;(&quot;VerifiedSubmissionId&quot;)</span>
 
 /**
- * Set by [no.nav.sosialhjelp.upload.files.verifyUploadOwnership] or [verifySubmissionOwnership]
+ * Set by [no.nav.sosialhjelp.upload.tus.verifyUploadOwnership] or [verifySubmissionOwnership]
  * — the authenticated user's personident.
  */
 <span class="fc" id="L27">val VerifiedPersonident = AttributeKey&lt;String&gt;(&quot;VerifiedPersonident&quot;)</span>
@@ -46,7 +46,7 @@ import java.util.UUID
             }
 
 <span class="fc" id="L48">            val owned =</span>
-<span class="fc bfc" id="L49" title="All 2 branches covered.">                withContext(ioDispatcher) {</span>
+<span class="pc bpc" id="L49" title="1 of 4 branches missed.">                withContext(ioDispatcher) {</span>
 <span class="fc" id="L50">                    submissionQueries.isOwnedByUser(submissionId, personident)</span>
                 }
 <span class="fc bfc" id="L52" title="All 2 branches covered.">            if (!owned) {</span>
@@ -107,7 +107,7 @@ import java.util.UUID
             }
 
 <span class="nc" id="L109">            val owned =</span>
-<span class="nc bnc" id="L110" title="All 2 branches missed.">                withContext(ioDispatcher) {</span>
+<span class="nc bnc" id="L110" title="All 4 branches missed.">                withContext(ioDispatcher) {</span>
 <span class="nc" id="L111">                    dsl.transactionResult { tx -&gt;</span>
 <span class="nc" id="L112">                        submissionQueries.isNavEksternRefIdOwnedByUser(tx, navEksternRefId, personident)</span>
 <span class="nc" id="L113">                    }</span>

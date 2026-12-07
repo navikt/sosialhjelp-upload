@@ -42,13 +42,13 @@ import java.time.OffsetDateTime
 <span class="fc" id="L42">        try {</span>
 <span class="fc" id="L43">            val cutoff = OffsetDateTime.now().minus(idleTimeout)</span>
 <span class="fc" id="L44">            val staleSubmissions =</span>
-<span class="fc" id="L45">                withContext(ioDispatcher) {</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">                withContext(ioDispatcher) {</span>
 <span class="fc" id="L46">                    dsl.transactionResult { tx -&gt;</span>
 <span class="fc" id="L47">                        submissionRetentionQueries.getStaleSubmissions(tx, cutoff)</span>
 <span class="fc" id="L48">                    }</span>
                 }
 <span class="fc" id="L50">            span.setAttribute(&quot;submission.retention.count&quot;, staleSubmissions.size.toLong())</span>
-<span class="fc bfc" id="L51" title="All 4 branches covered.">            if (staleSubmissions.isNotEmpty()) {</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">            if (staleSubmissions.isNotEmpty()) {</span>
 <span class="fc" id="L52">                log.info(</span>
 <span class="fc" id="L53">                    &quot;Found ${staleSubmissions.size} stale submission(s) to clean up &quot; +</span>
                         &quot;(idle for &gt;${IDLE_TIMEOUT_HOURS}h without being submitted)&quot;,

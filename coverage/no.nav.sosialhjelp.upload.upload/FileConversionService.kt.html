@@ -38,11 +38,11 @@ import java.io.File
 <span class="fc" id="L38">        val file = File(filename)</span>
 <span class="fc" id="L39">        val extension = canonicalExtension(mimeType, file.extension)</span>
 <span class="fc" id="L40">        val canonicalFilename =</span>
-<span class="pc bpc" id="L41" title="2 of 4 branches missed.">            if (extension.isEmpty()) file.name else &quot;${file.nameWithoutExtension}.$extension&quot;</span>
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">            if (extension.isEmpty()) file.name else &quot;${file.nameWithoutExtension}.$extension&quot;</span>
 <span class="fc bfc" id="L42" title="All 2 branches covered.">        if (mimeType in PASSTHROUGH_MIME_TYPES) {</span>
 <span class="fc" id="L43">            return ConversionResult.Success(canonicalFilename, data, mimeType, converted = false)</span>
         }
-<span class="fc bfc" id="L45" title="All 2 branches covered.">        return when (val converted = gotenbergService.convertToPdf(data, extension)) {</span>
+<span class="pc bpc" id="L45" title="1 of 3 branches missed.">        return when (val converted = gotenbergService.convertToPdf(data, extension)) {</span>
             is GotenbergConversionResult.Success -&gt;
 <span class="fc" id="L47">                ConversionResult.Success(</span>
 <span class="fc" id="L48">                    &quot;${file.nameWithoutExtension}.pdf&quot;,</span>

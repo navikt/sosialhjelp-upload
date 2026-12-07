@@ -17,7 +17,7 @@ fun canonicalExtension(
 <span class="fc" id="L17">    val suppliedExtension = &quot;.${filenameExtension.lowercase()}&quot;</span>
 <span class="fc" id="L18">    return when {</span>
 <span class="fc bfc" id="L19" title="All 2 branches covered.">        suppliedExtension in tikaMimeType.extensions -&gt; filenameExtension.lowercase()</span>
-<span class="fc bfc" id="L20" title="All 4 branches covered.">        tikaMimeType.extension.isNotEmpty() -&gt; tikaMimeType.extension.removePrefix(&quot;.&quot;)</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        tikaMimeType.extension.isNotEmpty() -&gt; tikaMimeType.extension.removePrefix(&quot;.&quot;)</span>
 <span class="fc" id="L21">        else -&gt; filenameExtension.lowercase()</span>
     }
 }
