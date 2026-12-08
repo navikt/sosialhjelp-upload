@@ -36,7 +36,7 @@ import java.io.File
 <span class="pc" id="L36">                sourceKeys.forEach { key -&gt; file(key).inputStream().use { it.copyTo(out) } }</span>
 <span class="fc" id="L37">            }</span>
 <span class="fc" id="L38">        }</span>
-<span class="nc" id="L39">    }</span>
+<span class="fc" id="L39">    }</span>
 
     override suspend fun readObject(key: String): ByteArray =
 <span class="pc bpc" id="L42" title="1 of 2 branches missed.">        withContext(ioDispatcher) {</span>
