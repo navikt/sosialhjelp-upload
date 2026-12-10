@@ -174,6 +174,31 @@ class FiksClientTest {
             assertVedleggJson(request.body!!.utf8(), null)
         }
 
+    @Test
+    fun `uploads application ettersendelse when tilleggsinfo is null`() =
+        runTest {
+            val fiksDigisosId = UUID.randomUUID().toString()
+            val navEksternRefId = "application-ref-0002"
+            enqueueTokenAndSuccessResponse()
+
+            val response =
+                fiksClient.uploadEttersendelse(
+                    fiksDigisosId,
+                    navEksternRefId,
+                    EttersendelseMottaker.Soknad("0301"),
+                    Metadata("dok", tilleggsinfo = null),
+                    "user-token",
+                    listOf(Fil("vedlegg.pdf", "checksum")),
+                )
+
+            assertEquals(HttpStatusCode.Created, response.status)
+            val request = fiksServer.takeRequest()
+            val jsonPart = request.body!!.utf8().substringAfter("\r\n\r\n").substringBefore("\r\n--")
+            val vedlegg = jacksonObjectMapper().readTree(jsonPart).path("vedlegg")[0]
+            assertEquals("dok", vedlegg.path("type").asText())
+            assertTrue(vedlegg.path("tilleggsinfo").isMissingNode || vedlegg.path("tilleggsinfo").isNull)
+        }
+
     private fun digisosSak(
         fiksDigisosId: String = "fiks-id",
         originalSoknadRefId: String? = null,

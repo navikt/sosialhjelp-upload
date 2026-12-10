@@ -354,7 +354,7 @@ data class Fil(
 @Serializable
 data class Vedlegg(
     val type: String,
-    val tilleggsinfo: String,
+    val tilleggsinfo: String? = null,
     val klageId: String? = null,
     val status: Status?,
     val filer: List<Fil>,
