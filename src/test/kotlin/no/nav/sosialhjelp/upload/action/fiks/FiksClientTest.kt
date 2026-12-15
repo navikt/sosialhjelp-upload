@@ -297,11 +297,13 @@ class FiksClientTest {
             createErrorMessage(
                 errorId = "error-id",
                 message =
-                    "Opplastede filer stemmer ikke med metadata i vedlegg.json\n" +
-                        "2 vedlegg listet i vedlegg.json er ikke lastet opp:\n" +
-                        "  vedtak om godkjent flytting.pdf\n" +
-                        "1 opplastede filer er ikke listet i vedlegg.json:\n" +
-                        "  ettersendelse.pdf",
+                    """
+                    Opplastede filer stemmer ikke med metadata i vedlegg.json
+                    2 vedlegg listet i vedlegg.json er ikke lastet opp:
+                      vedtak om godkjent flytting.pdf
+                    1 opplastede filer er ikke listet i vedlegg.json:
+                      ettersendelse.pdf
+                    """.trimIndent(),
             )
         assertEquals(
             "errorId=error-id, message=Opplastede filer stemmer ikke med metadata i vedlegg.json | " +

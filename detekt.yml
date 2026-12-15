@@ -1,6 +1,3 @@
-build:
-  maxIssues: 0
-
 config:
   validation: true
   warningsAsErrors: false
@@ -9,21 +6,21 @@ complexity:
   active: true
   CyclomaticComplexMethod:
     active: true
-    threshold: 15
+    allowedComplexity: 14
   LongMethod:
     active: true
-    threshold: 60
+    allowedLines: 59
   LongParameterList:
     active: true
-    functionThreshold: 6
-    constructorThreshold: 7
+    allowedFunctionParameters: 5
+    allowedConstructorParameters: 6
   TooManyFunctions:
     active: true
-    thresholdInFiles: 20
-    thresholdInClasses: 15
-    thresholdInInterfaces: 10
-    thresholdInObjects: 15
-    thresholdInEnums: 10
+    allowedFunctionsPerFile: 19
+    allowedFunctionsPerClass: 14
+    allowedFunctionsPerInterface: 9
+    allowedFunctionsPerObject: 14
+    allowedFunctionsPerEnum: 9
 
 coroutines:
   active: true
@@ -54,7 +51,7 @@ style:
   ThrowsCount:
     active: true
     max: 3
-  UnusedImports:
+  UnusedImport:
     active: true
   WildcardImport:
     active: false
