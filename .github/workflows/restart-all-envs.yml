@@ -22,7 +22,9 @@ jobs:
 
       - name: 'Release tag and Build Image'
         id: docker-build-push
-        uses: navikt/sosialhjelp-ci/actions/build-for-deploy-kotlin@main
+        uses: navikt/sosialhjelp-ci/actions/build-for-deploy-kotlin@9005b15502fd483ff69b731bed79b83a513212a5 # Java version input
+        with:
+          java-version: '25'
   deploy-to-prod:
     name: 'Deploy to prod'
     runs-on: ubuntu-latest

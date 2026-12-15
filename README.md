@@ -45,7 +45,7 @@ flowchart TD
 
 | Lag | Teknologi |
 |-----|-----------|
-| Språk | Kotlin 2.x / Java 21 |
+| Språk | Kotlin 2.x / Java 25 |
 | Rammeverk | Ktor 3 (Netty) |
 | Database | PostgreSQL 17 (Cloud SQL), JOOQ, Flyway, HikariCP |
 | Fillagring | Google Cloud Storage (chunks + midlertidig lagring) |
