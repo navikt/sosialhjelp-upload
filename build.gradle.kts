@@ -184,7 +184,7 @@ detekt {
     )
 }
 
-tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
     exclude("**/database/generated/**")
 }
 
