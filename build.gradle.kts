@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlinx.serialization)
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
-    id("nl.littlerobots.version-catalog-update") version "1.1.1"
+    id("nl.littlerobots.version-catalog-update") version "1.1.2"
     id("org.jooq.jooq-codegen-gradle") version libs.versions.jooq
     id("jacoco")
     id("org.sonarqube") version "7.6.0.18749"
