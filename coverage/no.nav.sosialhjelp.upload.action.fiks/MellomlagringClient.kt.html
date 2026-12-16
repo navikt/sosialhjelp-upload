@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MellomlagringClient.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">upload</a> &gt; <a href="index.source.html" class="el_package">no.nav.sosialhjelp.upload.action.fiks</a> &gt; <span class="el_source">MellomlagringClient.kt</span></div><h1>MellomlagringClient.kt</h1><pre class="source lang-java linenums">@file:Suppress(&quot;TooGenericExceptionCaught&quot;)
+
+package no.nav.sosialhjelp.upload.action.fiks
+
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.logging.LogLevel
+import io.ktor.client.plugins.logging.Logger
+import io.ktor.client.plugins.logging.Logging
+import io.ktor.client.request.accept
+import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.delete
+import io.ktor.client.request.forms.ChannelProvider
+import io.ktor.client.request.forms.FormPart
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
+import io.ktor.client.request.get
+import io.ktor.client.request.headers
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.plugins.di.annotations.Property
+import io.ktor.utils.io.ByteReadChannel
+import io.micrometer.core.instrument.MeterRegistry
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import no.nav.sosialhjelp.upload.texas.TexasClient
+import org.slf4j.LoggerFactory
+import java.util.UUID
+import kotlin.time.measureTimedValue
+import kotlin.time.toJavaDuration
+
+private const val DEFAULT_REQUEST_TIMEOUT_MS = 30_000L
+private const val CONNECT_TIMEOUT_MS = 10_000L
+
+<span class="nc" id="L45">class MellomlagringClient(</span>
+<span class="nc" id="L46">    @Property(&quot;fiks.baseUrl&quot;) private val fiksBaseUrl: String,</span>
+<span class="nc" id="L47">    @Property(&quot;fiks.integrasjonsid&quot;) private val integrasjonsid: String?,</span>
+<span class="nc" id="L48">    @Property(&quot;fiks.integrasjonspassord&quot;) private val integrasjonspassord: String?,</span>
+<span class="nc" id="L49">    private val meterRegistry: MeterRegistry,</span>
+<span class="nc" id="L50">    private val texasClient: TexasClient,</span>
+) {
+<span class="nc" id="L52">    private val logger = LoggerFactory.getLogger(this::class.java)</span>
+
+<span class="nc" id="L54">    private val client by lazy {</span>
+<span class="nc" id="L55">        HttpClient(CIO) {</span>
+<span class="nc" id="L56">            expectSuccess = false</span>
+<span class="nc" id="L57">            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }</span>
+<span class="nc" id="L58">            install(Logging) {</span>
+<span class="nc" id="L59">                logger =</span>
+<span class="nc" id="L60">                    object : Logger {</span>
+<span class="nc" id="L61">                        override fun log(message: String) = this@MellomlagringClient.logger.info(message)</span>
+                    }
+<span class="nc" id="L63">                level = LogLevel.INFO</span>
+<span class="nc" id="L64">            }</span>
+<span class="nc" id="L65">            install(HttpTimeout) {</span>
+<span class="nc" id="L66">                requestTimeoutMillis = DEFAULT_REQUEST_TIMEOUT_MS</span>
+<span class="nc" id="L67">                connectTimeoutMillis = CONNECT_TIMEOUT_MS</span>
+<span class="nc" id="L68">            }</span>
+<span class="nc" id="L69">        }</span>
+    }
+
+<span class="nc" id="L72">    private fun mellomlagringUrl(navEksternRefId: String) = &quot;$fiksBaseUrl/digisos/api/v1/mellomlagring/$navEksternRefId&quot;</span>
+
+    suspend fun getFile(
+        navEksternRefId: String,
+        id: UUID,
+    ): ByteArray {
+<span class="nc" id="L78">        val response =</span>
+<span class="nc" id="L79">            client.get(mellomlagringUrl(navEksternRefId) + &quot;/$id&quot;) {</span>
+<span class="nc" id="L80">                headers {</span>
+<span class="nc bnc" id="L81" title="All 2 branches missed.">                    integrasjonsid?.let { append(&quot;IntegrasjonId&quot;, it) } ?: run {</span>
+<span class="nc" id="L82">                        logger.warn(&quot;Mangler fiks integrasjonsid&quot;)</span>
+<span class="nc" id="L83">                    }</span>
+<span class="nc bnc" id="L84" title="All 2 branches missed.">                    integrasjonspassord?.let { append(&quot;IntegrasjonPassord&quot;, it) } ?: run {</span>
+<span class="nc" id="L85">                        logger.warn(&quot;Mangler fiks integrasjonspassord&quot;)</span>
+<span class="nc" id="L86">                    }</span>
+<span class="nc" id="L87">                }</span>
+<span class="nc" id="L88">                accept(ContentType.Any)</span>
+<span class="nc" id="L89">                bearerAuth(texasClient.getMaskinportenToken())</span>
+<span class="nc" id="L90">            }</span>
+<span class="nc bnc" id="L91" title="All 2 branches missed.">        check(response.status.isSuccess()) {</span>
+<span class="nc" id="L92">            &quot;Fikk feil fra Fiks på GET /mellomlagring/$navEksternRefId/$id: ${response.bodyAsText()}&quot;</span>
+        }
+<span class="nc" id="L94">        return response.bodyAsBytes()</span>
+    }
+
+    suspend fun uploadFile(
+        navEksternRefId: String,
+        filename: String,
+        contentType: String,
+        data: ByteArray,
+    ): UUID =
+<span class="nc" id="L103">        measureTimedValue {</span>
+<span class="nc" id="L104">            val metadataPart =</span>
+<span class="nc" id="L105">                FormPart(</span>
+<span class="nc" id="L106">                    key = &quot;metadata&quot;,</span>
+<span class="nc" id="L107">                    value = Json.encodeToString(MellomlagringMetadata(filename, data.size.toLong(), contentType)),</span>
+                    headers =
+<span class="nc" id="L109">                        Headers.build {</span>
+<span class="nc" id="L110">                            append(</span>
+<span class="nc" id="L111">                                HttpHeaders.ContentType,</span>
+<span class="nc" id="L112">                                ContentType.Application.Json.toString(),</span>
+                            )
+<span class="nc" id="L114">                        },</span>
+                )
+<span class="nc" id="L116">            val filePart =</span>
+<span class="nc" id="L117">                FormPart(</span>
+<span class="nc" id="L118">                    key = &quot;files&quot;,</span>
+<span class="nc" id="L119">                    value = ChannelProvider { ByteReadChannel(data) },</span>
+                    headers =
+<span class="nc" id="L121">                        Headers.build {</span>
+<span class="nc" id="L122">                            append(HttpHeaders.ContentType, contentType)</span>
+<span class="nc" id="L123">                            append(HttpHeaders.ContentDisposition, &quot;&quot;&quot;filename=&quot;$filename&quot;&quot;&quot;&quot;)</span>
+<span class="nc" id="L124">                        },</span>
+                )
+<span class="nc" id="L126">            val formData =</span>
+<span class="nc" id="L127">                formData {</span>
+<span class="nc" id="L128">                    append(metadataPart)</span>
+<span class="nc" id="L129">                    append(filePart)</span>
+<span class="nc" id="L130">                }</span>
+<span class="nc" id="L131">            val response =</span>
+<span class="nc" id="L132">                client.submitFormWithBinaryData(mellomlagringUrl(navEksternRefId), formData) {</span>
+<span class="nc" id="L133">                    headers {</span>
+<span class="nc bnc" id="L134" title="All 2 branches missed.">                        integrasjonsid?.let { append(&quot;IntegrasjonId&quot;, it) }</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">                        integrasjonspassord?.let { append(&quot;IntegrasjonPassord&quot;, it) }</span>
+<span class="nc" id="L136">                    }</span>
+<span class="nc" id="L137">                    contentType(ContentType.MultiPart.FormData)</span>
+<span class="nc" id="L138">                    bearerAuth(texasClient.getMaskinportenToken())</span>
+<span class="nc" id="L139">                }</span>
+
+<span class="nc bnc" id="L141" title="All 2 branches missed.">            check(response.status.isSuccess()) {</span>
+<span class="nc" id="L142">                &quot;Mellomlagring upload failed: ${response.status}. Body: ${response.bodyAsText()}&quot;</span>
+            }
+
+<span class="nc" id="L145">            val mellomlagring = response.body&lt;MellomlagringResponse&gt;()</span>
+<span class="nc bnc" id="L146" title="All 2 branches missed.">            mellomlagring.mellomlagringMetadataList</span>
+<span class="nc" id="L147">                .firstOrNull()</span>
+<span class="nc bnc" id="L148" title="All 2 branches missed.">                ?.filId</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">                ?.let { UUID.fromString(it) }</span>
+<span class="nc" id="L150">                ?: error(&quot;No filId returned from mellomlagring for upload to $navEksternRefId&quot;)</span>
+<span class="nc" id="L151">        }.also {</span>
+<span class="nc" id="L152">            meterRegistry.timer(&quot;mellomlagring.upload&quot;).record(it.duration.toJavaDuration())</span>
+<span class="nc" id="L153">        }.value</span>
+
+    suspend fun listFiles(navEksternRefId: String): List&lt;MellomlagringFilInfo&gt; {
+<span class="nc" id="L156">        val response =</span>
+<span class="nc" id="L157">            client.get(mellomlagringUrl(navEksternRefId)) {</span>
+<span class="nc" id="L158">                headers {</span>
+<span class="nc bnc" id="L159" title="All 2 branches missed.">                    integrasjonsid?.let { append(&quot;IntegrasjonId&quot;, it) }</span>
+<span class="nc bnc" id="L160" title="All 2 branches missed.">                    integrasjonspassord?.let { append(&quot;IntegrasjonPassord&quot;, it) }</span>
+<span class="nc" id="L161">                }</span>
+<span class="nc" id="L162">                accept(ContentType.Application.Json)</span>
+<span class="nc" id="L163">                bearerAuth(texasClient.getMaskinportenToken())</span>
+<span class="nc" id="L164">            }</span>
+<span class="nc bnc" id="L165" title="All 2 branches missed.">        if (response.status == HttpStatusCode.NotFound) return emptyList()</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">        check(response.status.isSuccess()) {</span>
+<span class="nc" id="L167">            &quot;Mellomlagring listFiles failed for $navEksternRefId: ${response.status}. &quot; +</span>
+<span class="nc" id="L168">                &quot;Body: ${response.bodyAsText()}&quot;</span>
+        }
+<span class="nc" id="L170">        return response.body&lt;MellomlagringResponse&gt;().mellomlagringMetadataList</span>
+    }
+
+<span class="nc" id="L173">    suspend fun replaceFile(</span>
+        navEksternRefId: String,
+        filename: String,
+        contentType: String,
+        data: ByteArray,
+    ): UUID {
+<span class="nc" id="L179">        listFiles(navEksternRefId)</span>
+<span class="nc" id="L180">            .filter { it.filnavn == filename }</span>
+<span class="nc" id="L181">            .forEach { deleteFile(navEksternRefId, UUID.fromString(it.filId), throwOnError = true) }</span>
+<span class="nc" id="L182">        return uploadFile(navEksternRefId, filename, contentType, data)</span>
+    }
+
+<span class="nc" id="L185">    suspend fun deleteFile(</span>
+        navEksternRefId: String,
+        filId: UUID,
+<span class="nc" id="L188">        throwOnError: Boolean = false,</span>
+    ) {
+<span class="nc" id="L190">        val response =</span>
+<span class="nc" id="L191">            client.delete(&quot;${mellomlagringUrl(navEksternRefId)}/$filId&quot;) {</span>
+<span class="nc" id="L192">                headers {</span>
+<span class="nc bnc" id="L193" title="All 2 branches missed.">                    integrasjonsid?.let { append(&quot;IntegrasjonId&quot;, it) }</span>
+<span class="nc bnc" id="L194" title="All 2 branches missed.">                    integrasjonspassord?.let { append(&quot;IntegrasjonPassord&quot;, it) }</span>
+<span class="nc" id="L195">                }</span>
+<span class="nc" id="L196">                bearerAuth(texasClient.getMaskinportenToken())</span>
+<span class="nc" id="L197">            }</span>
+<span class="nc" id="L198">        when (response.status) {</span>
+<span class="nc bnc" id="L199" title="All 2 branches missed.">            HttpStatusCode.NotFound -&gt; {</span>
+<span class="nc" id="L200">                logger.debug(</span>
+<span class="nc" id="L201">                    &quot;File {} not found in mellomlagring, ignoring. It has probably already been deleted&quot;,</span>
+<span class="nc" id="L202">                    filId,</span>
+                )
+            }
+
+<span class="nc bnc" id="L206" title="All 4 branches missed.">            HttpStatusCode.OK, HttpStatusCode.NoContent -&gt; {</span>
+                // File deleted successfully, nothing to do
+            }
+
+            else -&gt; {
+<span class="nc" id="L211">                val message = &quot;Failed to delete file $filId from mellomlagring: ${response.status}&quot;</span>
+<span class="nc bnc" id="L212" title="All 2 branches missed.">                if (throwOnError) error(message) else logger.warn(message)</span>
+            }
+        }
+<span class="nc" id="L215">    }</span>
+}
+
+<span class="nc" id="L218">@Serializable</span>
+<span class="nc" id="L219">private data class MellomlagringMetadata(</span>
+<span class="nc" id="L220">    val filnavn: String,</span>
+<span class="nc" id="L221">    val storrelse: Long,</span>
+<span class="nc" id="L222">    val mimetype: String,</span>
+)
+
+<span class="nc" id="L225">@Serializable</span>
+<span class="nc" id="L226">private data class MellomlagringResponse(</span>
+<span class="nc" id="L227">    val navEksternRefId: String,</span>
+<span class="nc" id="L228">    val mellomlagringMetadataList: List&lt;MellomlagringFilInfo&gt; = emptyList(),</span>
+<span class="nc" id="L229">)</span>
+
+<span class="nc" id="L231">@Serializable</span>
+<span class="nc" id="L232">data class MellomlagringFilInfo(</span>
+<span class="nc" id="L233">    val filnavn: String,</span>
+<span class="nc" id="L234">    val filId: String,</span>
+<span class="nc" id="L235">    val storrelse: Long,</span>
+<span class="nc" id="L236">    val mimetype: String,</span>
+)
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

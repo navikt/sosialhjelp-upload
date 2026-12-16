@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TexasClient.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">upload</a> &gt; <a href="index.source.html" class="el_package">no.nav.sosialhjelp.upload.texas</a> &gt; <span class="el_source">TexasClient.kt</span></div><h1>TexasClient.kt</h1><pre class="source lang-java linenums">package no.nav.sosialhjelp.upload.texas
+
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.accept
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.plugins.di.annotations.Property
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import org.slf4j.LoggerFactory
+import java.time.Instant
+
+<span class="fc" id="L20">class TexasClient(</span>
+<span class="pc" id="L21">    @Property(&quot;texas.url&quot;) val texasUrl: String,</span>
+) {
+<span class="fc" id="L23">    private val logger = LoggerFactory.getLogger(this::class.java)</span>
+
+<span class="fc" id="L25">    val client by lazy {</span>
+<span class="fc" id="L26">        HttpClient(CIO) {</span>
+<span class="fc" id="L27">            install(ContentNegotiation) {</span>
+<span class="fc" id="L28">                json()</span>
+<span class="fc" id="L29">            }</span>
+<span class="fc" id="L30">        }</span>
+    }
+
+    @Volatile private var cachedToken: String? = null
+
+<span class="fc" id="L35">    @Volatile private var tokenExpiresAt: Instant = Instant.MIN</span>
+
+    suspend fun getMaskinportenToken(): String {
+<span class="fc" id="L38">        val now = Instant.now()</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        cachedToken?.let { token -&gt;</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">            if (now.isBefore(tokenExpiresAt)) return token</span>
+<span class="fc" id="L41">        }</span>
+<span class="fc" id="L42">        return fetchAndCacheToken()</span>
+    }
+
+    private suspend fun fetchAndCacheToken(): String {
+<span class="fc" id="L46">        val response =</span>
+<span class="fc" id="L47">            client</span>
+<span class="fc" id="L48">                .post(texasUrl) {</span>
+<span class="fc" id="L49">                    accept(ContentType.Application.Json)</span>
+<span class="fc" id="L50">                    contentType(ContentType.Application.Json)</span>
+<span class="fc" id="L51">                    setBody(maskinportenParams)</span>
+<span class="fc" id="L52">                }</span>
+
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (response.status.isSuccess()) {</span>
+<span class="fc" id="L55">            val body = response.body&lt;TokenSuccessResponse&gt;()</span>
+<span class="fc" id="L56">            cachedToken = body.accessToken</span>
+            // Subtract 30s buffer to avoid using a token that expires in transit
+<span class="fc" id="L58">            tokenExpiresAt = Instant.now().plusSeconds(body.expiresInSeconds.toLong() - 30)</span>
+<span class="fc" id="L59">            return body.accessToken</span>
+        }
+
+<span class="fc" id="L62">        val body = response.body&lt;TokenErrorResponse&gt;()</span>
+<span class="fc" id="L63">        logger.error(&quot;Failed to get token from Texas: $body, status: ${response.status}&quot;)</span>
+<span class="fc" id="L64">        throw TexasTokenException(&quot;Failed to get token from Texas&quot;)</span>
+    }
+}
+
+<span class="fc" id="L68">class TexasTokenException(</span>
+    message: String,
+<span class="fc" id="L70">) : RuntimeException(message)</span>
+
+private val maskinportenParams: Map&lt;String, String&gt; =
+<span class="fc" id="L73">    mapOf(&quot;identity_provider&quot; to &quot;maskinporten&quot;, &quot;target&quot; to &quot;ks:fiks&quot;)</span>
+
+<span class="nc" id="L75">@Serializable</span>
+<span class="nc" id="L76">data class TokenSuccessResponse(</span>
+<span class="nc" id="L77">    @SerialName(&quot;access_token&quot;)</span>
+<span class="fc" id="L78">    val accessToken: String,</span>
+<span class="nc" id="L79">    @SerialName(&quot;expires_in&quot;)</span>
+<span class="fc" id="L80">    val expiresInSeconds: Int,</span>
+<span class="nc" id="L81">    @SerialName(&quot;token_type&quot;)</span>
+<span class="nc" id="L82">    val tokenType: String,</span>
+)
+
+<span class="nc" id="L85">@Serializable</span>
+<span class="nc" id="L86">data class TokenErrorResponse(</span>
+<span class="nc" id="L87">    val error: String,</span>
+<span class="nc" id="L88">    @SerialName(&quot;error_description&quot;)</span>
+<span class="nc" id="L89">    val errorDescription: String,</span>
+)
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
