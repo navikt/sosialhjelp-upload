@@ -21,6 +21,7 @@ import no.nav.sosialhjelp.upload.pdf.EttersendelsePdfGenerator
 import no.nav.sosialhjelp.upload.pdf.PdfFil
 import no.nav.sosialhjelp.upload.pdf.PdfGenerationException
 import no.nav.sosialhjelp.upload.pdf.PdfMetadata
+import no.nav.sosialhjelp.upload.upload.Status
 import no.nav.sosialhjelp.upload.upload.Upload
 import no.nav.sosialhjelp.upload.upload.UploadRepository
 import no.nav.sosialhjelp.upload.validation.SubmissionValidationCode
@@ -75,6 +76,8 @@ class EttersendelseService(
 
             val violations = validateSubmissionUploads(uploads)
             if (violations.isNotEmpty()) throw SubmissionValidationException(violations)
+
+            reconcileOrphanedMellomlagringFiles(navEksternRefId, uploads)
 
             generateAndUploadPdf(metadata, uploads, navEksternRefId, personIdent, mottaker)
 
@@ -153,6 +156,29 @@ class EttersendelseService(
             "application/pdf",
             encryptionService.encryptBytes(ettersendelsePdf),
         )
+    }
+
+    private suspend fun reconcileOrphanedMellomlagringFiles(
+        navEksternRefId: String,
+        uploads: List<Upload>,
+    ) {
+        if (uploads.any { it.status == Status.PROCESSING }) {
+            return
+        }
+        val knownFilIds = uploads.mapNotNull { it.filId }.toSet()
+        val orphanFilIds =
+            mellomlagringClient
+                .listFiles(navEksternRefId)
+                .filter { it.filnavn != "ettersendelse.pdf" }
+                .mapNotNull { runCatching { UUID.fromString(it.filId) }.getOrNull() }
+                .filter { it !in knownFilIds }
+        for (filId in orphanFilIds) {
+            logger.warn(
+                "Found orphaned file $filId in mellomlagring for $navEksternRefId; deleting before submission",
+            )
+            mellomlagringClient.deleteFile(navEksternRefId, filId, throwOnError = false)
+            meterRegistry.counter("mellomlagring.orphan_reconciled").increment()
+        }
     }
 
     private fun buildFilerList(uploads: List<Upload>): List<Fil> =

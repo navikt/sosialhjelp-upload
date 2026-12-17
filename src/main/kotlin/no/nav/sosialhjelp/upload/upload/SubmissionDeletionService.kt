@@ -41,15 +41,21 @@ class SubmissionDeletionService(
                 "Deleting submission $submissionId " +
                     "(kategori=${resources.kategori}, filer=${resources.filIds.size})",
             )
-            withContext(ioDispatcher) {
-                dsl.transaction { tx -> submissionQueries.cleanup(tx, submissionId) }
-            }
+            val isLastSubmissionForRef =
+                withContext(ioDispatcher) {
+                    dsl.transactionResult { tx ->
+                        submissionQueries.cleanup(tx, submissionId)
+                        resources.navEksternRefId?.let { ref ->
+                            uploadRepository.findSubmissionIds(tx, ref).isEmpty()
+                        } ?: false
+                    }
+                }
 
             runCatching { notificationService.notifyDeleted(submissionId) }
                 .onFailure { logger.warn("Failed to notify deletion of submission $submissionId", it) }
 
             if (!keepMellomlagring) {
-                deleteMellomlagringFiles(resources)
+                deleteMellomlagringFiles(resources, deleteUnlistedOrphans = isLastSubmissionForRef)
             }
             deleteGcsObjects(resources)
 
@@ -72,7 +78,10 @@ class SubmissionDeletionService(
         return submissionIds.count { deleteSubmission(it, keepMellomlagring) }
     }
 
-    private suspend fun deleteMellomlagringFiles(resources: SubmissionResources) {
+    private suspend fun deleteMellomlagringFiles(
+        resources: SubmissionResources,
+        deleteUnlistedOrphans: Boolean,
+    ) {
         val navEksternRefId = resources.navEksternRefId ?: return
         resources.filIds.forEach { filId ->
             try {
@@ -80,6 +89,36 @@ class SubmissionDeletionService(
             } catch (e: Exception) {
                 meterRegistry.counter("mellomlagring.orphaned_file").increment()
                 logger.warn("Failed to delete file $filId from mellomlagring", e)
+            }
+        }
+        if (deleteUnlistedOrphans) {
+            deleteUnlistedMellomlagringFiles(navEksternRefId, resources.filIds.toSet())
+        }
+    }
+
+    private suspend fun deleteUnlistedMellomlagringFiles(
+        navEksternRefId: String,
+        alreadyAttemptedFilIds: Set<UUID>,
+    ) {
+        val remoteFiles =
+            try {
+                mellomlagringClient.listFiles(navEksternRefId)
+            } catch (e: Exception) {
+                logger.warn("Failed to list mellomlagring files for $navEksternRefId during orphan cleanup", e)
+                return
+            }
+        val orphanFilIds =
+            remoteFiles
+                .mapNotNull { runCatching { UUID.fromString(it.filId) }.getOrNull() }
+                .filter { it !in alreadyAttemptedFilIds }
+        for (filId in orphanFilIds) {
+            try {
+                logger.warn("Deleting unlisted orphaned file $filId from mellomlagring for $navEksternRefId")
+                mellomlagringClient.deleteFile(navEksternRefId, filId, throwOnError = true)
+                meterRegistry.counter("mellomlagring.orphan_reconciled").increment()
+            } catch (e: Exception) {
+                meterRegistry.counter("mellomlagring.orphaned_file").increment()
+                logger.warn("Failed to delete orphaned file $filId from mellomlagring", e)
             }
         }
     }

@@ -2,11 +2,15 @@ package no.nav.sosialhjelp.upload.tus
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import no.nav.sosialhjelp.upload.action.fiks.FiksClient
 import no.nav.sosialhjelp.upload.action.fiks.MellomlagringClient
 import no.nav.sosialhjelp.upload.action.kryptering.EncryptionService
@@ -53,6 +57,7 @@ class TusUploadServiceIntegrationTest {
     private lateinit var virusScanner: VirusScanner
     private lateinit var gotenbergService: GotenbergService
     private lateinit var fiksClient: FiksClient
+    private lateinit var meterRegistry: SimpleMeterRegistry
     private val processingScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val correlationId: UUID = UUID.randomUUID()
 
@@ -80,7 +85,7 @@ class TusUploadServiceIntegrationTest {
                     .createTempDirectory("sosialhjelp-upload-test")
                     .toFile(),
             )
-        val meterRegistry = SimpleMeterRegistry()
+        meterRegistry = SimpleMeterRegistry()
         val chunkAssemblyService = ChunkAssemblyService(chunkStorage)
         val fileConversionService = FileConversionService(gotenbergService)
         val mellomlagringStorageService = MellomlagringStorageService(encryptionService, mellomlagringClient)
@@ -507,6 +512,95 @@ class TusUploadServiceIntegrationTest {
             val row = dsl.selectFrom(UPLOAD).where(UPLOAD.ID.eq(uploadId)).fetchOne()
             assertNotNull(row, "Upload should not be deleted from database when mellomlagring delete fails")
         }
+
+    @Test
+    fun `delete while virus scan is running skips mellomlagring upload`() =
+        runTest {
+            val externalId = UUID.randomUUID().toString()
+            val personident = "12345678910"
+            val content = minimalPdf()
+            val scanStarted = CompletableDeferred<Unit>()
+            val allowScanFinish = CompletableDeferred<Unit>()
+            val deletedCountBefore = deletedProcessingCount()
+
+            coEvery { virusScanner.scan(any()) } coAnswers {
+                scanStarted.complete(Unit)
+                allowScanFinish.await()
+                Result.OK
+            }
+
+            createMockSubmission(dsl, externalId, navEksternRefId = externalId)
+            val uploadId =
+                tusUploadService.create(
+                    TusMetadata("cancel-during-scan.pdf", externalId, correlationId, null, externalId, null),
+                    content.size.toLong(),
+                    personident,
+                    "test-token",
+                )
+            tusUploadService.appendChunk(uploadId, 0L, content)
+
+            withTimeout(5_000) { scanStarted.await() }
+            tusUploadService.delete(uploadId)
+            allowScanFinish.complete(Unit)
+
+            withTimeout(5_000) {
+                while (deletedProcessingCount() <= deletedCountBefore) {
+                    delay(10)
+                }
+            }
+
+            assertNull(dsl.selectFrom(UPLOAD).where(UPLOAD.ID.eq(uploadId)).fetchOne())
+            coVerify(exactly = 0) { mellomlagringClient.uploadFile(eq(externalId), any(), any(), any()) }
+        }
+
+    @Test
+    fun `delete while mellomlagring upload is in flight deletes orphaned file on finalization`() =
+        runTest {
+            val externalId = UUID.randomUUID().toString()
+            val personident = "12345678910"
+            val content = minimalPdf()
+            val filId = UUID.randomUUID()
+            val uploadStarted = CompletableDeferred<Unit>()
+            val allowUploadFinish = CompletableDeferred<Unit>()
+            val deletedCountBefore = deletedProcessingCount()
+
+            coEvery { mellomlagringClient.uploadFile(eq(externalId), any(), any(), any()) } coAnswers {
+                uploadStarted.complete(Unit)
+                allowUploadFinish.await()
+                filId
+            }
+            coEvery { mellomlagringClient.deleteFile(eq(externalId), eq(filId), any()) } returns Unit
+
+            createMockSubmission(dsl, externalId, navEksternRefId = externalId)
+            val uploadId =
+                tusUploadService.create(
+                    TusMetadata("cancel-during-store.pdf", externalId, correlationId, null, externalId, null),
+                    content.size.toLong(),
+                    personident,
+                    "test-token",
+                )
+            tusUploadService.appendChunk(uploadId, 0L, content)
+
+            withTimeout(5_000) { uploadStarted.await() }
+            tusUploadService.delete(uploadId)
+            allowUploadFinish.complete(Unit)
+
+            withTimeout(5_000) {
+                while (deletedProcessingCount() <= deletedCountBefore) {
+                    delay(10)
+                }
+            }
+
+            assertNull(dsl.selectFrom(UPLOAD).where(UPLOAD.ID.eq(uploadId)).fetchOne())
+            coVerify(exactly = 1) { mellomlagringClient.deleteFile(externalId, filId, true) }
+        }
+
+    private fun deletedProcessingCount(): Long =
+        meterRegistry
+            .find("upload.processing")
+            .tag("result", "deleted")
+            .timer()
+            ?.count() ?: 0L
 
     @Test
     fun `concurrent uploads on different contextIds with same fiksDigisosId get different navEksternRefIds`() =

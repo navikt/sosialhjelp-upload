@@ -43,6 +43,18 @@ class UploadProcessingQueries {
         )
     }
 
+    fun exists(
+        tx: Configuration,
+        uploadId: UUID,
+    ): Boolean =
+        tx
+            .dsl()
+            .selectCount()
+            .from(UPLOAD)
+            .where(UPLOAD.ID.eq(uploadId))
+            .fetchSingle()
+            .value1() > 0
+
     fun setFilId(
         tx: Configuration,
         uploadId: UUID,
@@ -52,7 +64,7 @@ class UploadProcessingQueries {
         sha512: String,
         converted: Boolean,
         contentType: String,
-    ) {
+    ): Boolean =
         tx
             .dsl()
             .update(UPLOAD)
@@ -66,8 +78,7 @@ class UploadProcessingQueries {
             .setNull(UPLOAD.GCS_KEY)
             // UPLOAD.SIZE is intentionally not modified — it holds the original Upload-Length
             .where(UPLOAD.ID.eq(uploadId))
-            .execute()
-    }
+            .execute() > 0
 
     fun markFailed(
         tx: Configuration,

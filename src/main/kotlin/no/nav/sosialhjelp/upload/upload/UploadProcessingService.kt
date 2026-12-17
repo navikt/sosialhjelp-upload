@@ -55,6 +55,17 @@ class UploadProcessingService(
                 convertUpload(uploadId, upload.filename, mimeType, fileExtension, rawData, composedKey, startTime)
                     ?: return@withMdc
 
+            val stillExists =
+                withContext(ioDispatcher) {
+                    dsl.transactionResult { tx -> uploadProcessingQueries.exists(tx, uploadId) }
+                }
+            if (!stillExists) {
+                logger.info("Upload $uploadId was deleted during processing, skipping mellomlagring upload")
+                chunkAssemblyService.deleteGcsObjects(uploadId, composedKey)
+                recordTimer(fileExtension, "deleted", startTime)
+                return@withMdc
+            }
+
             val storageResult =
                 storeUpload(
                     uploadId,
@@ -65,7 +76,15 @@ class UploadProcessingService(
                     startTime,
                 ) ?: return@withMdc
 
-            finalizeUpload(uploadId, fileExtension, convertedFile, storageResult, composedKey, startTime)
+            finalizeUpload(
+                uploadId,
+                upload.navEksternRefId,
+                fileExtension,
+                convertedFile,
+                storageResult,
+                composedKey,
+                startTime,
+            )
         }
     }
 
@@ -85,7 +104,11 @@ class UploadProcessingService(
                 "${validationResult.errors.map { "${it.code}: ${it.message}" }}",
         )
         withContext(ioDispatcher) {
-            dsl.transaction { tx -> uploadProcessingQueries.addErrors(tx, uploadId, validationResult.errors) }
+            dsl.transaction { tx ->
+                if (uploadProcessingQueries.exists(tx, uploadId)) {
+                    uploadProcessingQueries.addErrors(tx, uploadId, validationResult.errors)
+                }
+            }
         }
         chunkAssemblyService.deleteGcsObjects(uploadId, composedKey)
         recordTimer(fileExtension, "validation_failure", startTime)
@@ -111,7 +134,11 @@ class UploadProcessingService(
                     )
                     val validation = FileTypeValidation(result.extension)
                     withContext(ioDispatcher) {
-                        dsl.transaction { tx -> uploadProcessingQueries.addErrors(tx, uploadId, listOf(validation)) }
+                        dsl.transaction { tx ->
+                            if (uploadProcessingQueries.exists(tx, uploadId)) {
+                                uploadProcessingQueries.addErrors(tx, uploadId, listOf(validation))
+                            }
+                        }
                     }
                     chunkAssemblyService.deleteGcsObjects(uploadId, composedKey)
                     meterRegistry.counter("upload.gotenberg_unsupported", "extension", sanitizedExtension).increment()
@@ -159,6 +186,7 @@ class UploadProcessingService(
 
     private suspend fun finalizeUpload(
         uploadId: UUID,
+        navEksternRefId: String,
         fileExtension: String,
         convertedFile: FileConversionService.ConversionResult.Success,
         storageResult: MellomlagringStorageService.StorageResult,
@@ -166,20 +194,40 @@ class UploadProcessingService(
         startTime: Long,
     ) {
         val sha512 = withContext(cpuDispatcher) { getSha512(convertedFile.data) }
-        withContext(ioDispatcher) {
-            dsl.transaction { tx ->
-                uploadProcessingQueries.setFilId(
-                    tx,
-                    uploadId,
-                    storageResult.filId,
-                    storageResult.mellomlagringFilnavn,
-                    storageResult.storedSize,
-                    sha512,
-                    convertedFile.converted,
-                    convertedFile.contentType,
-                )
-                UploadNotifications.notifyChange(tx, uploadId)
+        val updated =
+            withContext(ioDispatcher) {
+                dsl.transactionResult { tx ->
+                    val rowsUpdated =
+                        uploadProcessingQueries.setFilId(
+                            tx,
+                            uploadId,
+                            storageResult.filId,
+                            storageResult.mellomlagringFilnavn,
+                            storageResult.storedSize,
+                            sha512,
+                            convertedFile.converted,
+                            convertedFile.contentType,
+                        )
+                    if (rowsUpdated) {
+                        UploadNotifications.notifyChange(tx, uploadId)
+                    }
+                    rowsUpdated
+                }
             }
+        if (!updated) {
+            logger.warn(
+                "Upload $uploadId was deleted before finalization; deleting orphaned file " +
+                    "${storageResult.filId} from mellomlagring",
+            )
+            runCatching {
+                mellomlagringStorageService.delete(navEksternRefId, storageResult.filId)
+            }.onFailure { e ->
+                meterRegistry.counter("mellomlagring.orphaned_file").increment()
+                logger.warn("Failed to delete orphaned file ${storageResult.filId} from mellomlagring", e)
+            }
+            chunkAssemblyService.deleteGcsObjects(uploadId, composedKey)
+            recordTimer(fileExtension, "deleted", startTime)
+            return
         }
         chunkAssemblyService.deleteGcsObjects(uploadId, composedKey)
         recordTimer(fileExtension, "success", startTime)
