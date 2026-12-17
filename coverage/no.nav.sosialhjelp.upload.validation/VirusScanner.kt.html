@@ -112,83 +112,84 @@ private fun errorReason(cause: Throwable): ScanErrorReason =
 <span class="fc" id="L112">                    meterRegistry</span>
 <span class="fc" id="L113">                        .counter(&quot;virus.scan.retry&quot;, &quot;reason&quot;, reason.tag, &quot;attempt&quot;, retryCount.toString())</span>
 <span class="fc" id="L114">                        .increment()</span>
-<span class="fc" id="L115">                    request.attributes[RETRY_COUNT].set(retryCount)</span>
-<span class="fc" id="L116">                }</span>
-<span class="fc" id="L117">            }</span>
-<span class="fc" id="L118">            install(HttpTimeout) {</span>
-<span class="fc" id="L119">                requestTimeoutMillis = REQUEST_TIMEOUT_MS</span>
-<span class="fc" id="L120">                connectTimeoutMillis = CONNECT_TIMEOUT_MS</span>
-<span class="fc" id="L121">                socketTimeoutMillis = REQUEST_TIMEOUT_MS</span>
-<span class="fc" id="L122">            }</span>
-<span class="fc" id="L123">            install(ContentNegotiation) {</span>
-<span class="fc" id="L124">                json()</span>
-<span class="fc" id="L125">            }</span>
-<span class="fc" id="L126">        }</span>
+<span class="fc" id="L115">                    logger.info(&quot;Virus scanner request retry #$retryCount due to ${reason.tag}&quot;)</span>
+<span class="fc" id="L116">                    request.attributes[RETRY_COUNT].set(retryCount)</span>
+<span class="fc" id="L117">                }</span>
+<span class="fc" id="L118">            }</span>
+<span class="fc" id="L119">            install(HttpTimeout) {</span>
+<span class="fc" id="L120">                requestTimeoutMillis = REQUEST_TIMEOUT_MS</span>
+<span class="fc" id="L121">                connectTimeoutMillis = CONNECT_TIMEOUT_MS</span>
+<span class="fc" id="L122">                socketTimeoutMillis = REQUEST_TIMEOUT_MS</span>
+<span class="fc" id="L123">            }</span>
+<span class="fc" id="L124">            install(ContentNegotiation) {</span>
+<span class="fc" id="L125">                json()</span>
+<span class="fc" id="L126">            }</span>
+<span class="fc" id="L127">        }</span>
 
     suspend fun scan(data: ByteArray): Result {
-<span class="fc bfc" id="L129" title="All 2 branches covered.">        if (url.isEmpty()) {</span>
-<span class="fc" id="L130">            meterRegistry.counter(&quot;virus.scan.skipped&quot;, &quot;reason&quot;, &quot;not_configured&quot;).increment()</span>
-<span class="fc" id="L131">            return Result.OK</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        if (url.isEmpty()) {</span>
+<span class="fc" id="L131">            meterRegistry.counter(&quot;virus.scan.skipped&quot;, &quot;reason&quot;, &quot;not_configured&quot;).increment()</span>
+<span class="fc" id="L132">            return Result.OK</span>
         }
-<span class="fc" id="L133">        val start = System.nanoTime()</span>
-<span class="fc" id="L134">        val retries = AtomicInteger()</span>
-<span class="fc" id="L135">        val result =</span>
-<span class="fc" id="L136">            try {</span>
-<span class="fc" id="L137">                val response =</span>
-<span class="fc" id="L138">                    httpClient</span>
-<span class="fc" id="L139">                        .put(url) {</span>
-<span class="fc" id="L140">                            contentType(ContentType.Application.OctetStream)</span>
-<span class="fc" id="L141">                            setBody(data)</span>
-<span class="fc" id="L142">                            attributes.put(RETRY_COUNT, retries)</span>
-<span class="fc" id="L143">                            timeout { requestTimeoutMillis = this@VirusScanner.requestTimeoutMillis }</span>
-<span class="fc" id="L144">                        }</span>
-<span class="fc bfc" id="L145" title="All 2 branches covered.">                if (!response.status.isSuccess()) {</span>
-<span class="fc" id="L146">                    val reason =</span>
-<span class="fc" id="L147">                        when (response.status.value) {</span>
-<span class="pc bpc" id="L148" title="1 of 4 branches missed.">                            in 400..499 -&gt; ScanErrorReason.HTTP_4XX</span>
-<span class="pc bpc" id="L149" title="2 of 4 branches missed.">                            in 500..599 -&gt; ScanErrorReason.HTTP_5XX</span>
-<span class="nc" id="L150">                            else -&gt; ScanErrorReason.OTHER</span>
+<span class="fc" id="L134">        val start = System.nanoTime()</span>
+<span class="fc" id="L135">        val retries = AtomicInteger()</span>
+<span class="fc" id="L136">        val result =</span>
+<span class="fc" id="L137">            try {</span>
+<span class="fc" id="L138">                val response =</span>
+<span class="fc" id="L139">                    httpClient</span>
+<span class="fc" id="L140">                        .put(url) {</span>
+<span class="fc" id="L141">                            contentType(ContentType.Application.OctetStream)</span>
+<span class="fc" id="L142">                            setBody(data)</span>
+<span class="fc" id="L143">                            attributes.put(RETRY_COUNT, retries)</span>
+<span class="fc" id="L144">                            timeout { requestTimeoutMillis = this@VirusScanner.requestTimeoutMillis }</span>
+<span class="fc" id="L145">                        }</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">                if (!response.status.isSuccess()) {</span>
+<span class="fc" id="L147">                    val reason =</span>
+<span class="fc" id="L148">                        when (response.status.value) {</span>
+<span class="pc bpc" id="L149" title="1 of 4 branches missed.">                            in 400..499 -&gt; ScanErrorReason.HTTP_4XX</span>
+<span class="pc bpc" id="L150" title="2 of 4 branches missed.">                            in 500..599 -&gt; ScanErrorReason.HTTP_5XX</span>
+<span class="nc" id="L151">                            else -&gt; ScanErrorReason.OTHER</span>
                         }
-<span class="fc" id="L152">                    logger.warn(&quot;Virus scanner returned HTTP {}, treating file as unverified&quot;, response.status.value)</span>
-<span class="fc" id="L153">                    recordError(reason)</span>
-<span class="fc" id="L154">                    Result.ERROR</span>
+<span class="fc" id="L153">                    logger.warn(&quot;Virus scanner returned HTTP {}, treating file as unverified&quot;, response.status.value)</span>
+<span class="fc" id="L154">                    recordError(reason)</span>
+<span class="fc" id="L155">                    Result.ERROR</span>
                 } else {
-<span class="fc" id="L156">                    val body = response.body&lt;List&lt;ScanResult&gt;&gt;()</span>
-<span class="fc bfc" id="L157" title="All 4 branches covered.">                    if (body.all { it.result == Result.OK }) Result.OK else Result.FOUND</span>
+<span class="fc" id="L157">                    val body = response.body&lt;List&lt;ScanResult&gt;&gt;()</span>
+<span class="fc bfc" id="L158" title="All 4 branches covered.">                    if (body.all { it.result == Result.OK }) Result.OK else Result.FOUND</span>
                 }
-<span class="fc" id="L159">            } catch (e: CancellationException) {</span>
-<span class="fc" id="L160">                throw e</span>
-<span class="fc" id="L161">            } catch (e: Exception) {</span>
-<span class="fc" id="L162">                currentCoroutineContext().ensureActive()</span>
-<span class="fc" id="L163">                logger.warn(&quot;Virus scanner error: ${e.message}, treating file as unverified&quot;, e)</span>
-<span class="fc" id="L164">                recordError(errorReason(e))</span>
-<span class="fc" id="L165">                Result.ERROR</span>
+<span class="fc" id="L160">            } catch (e: CancellationException) {</span>
+<span class="fc" id="L161">                throw e</span>
+<span class="fc" id="L162">            } catch (e: Exception) {</span>
+<span class="fc" id="L163">                currentCoroutineContext().ensureActive()</span>
+<span class="fc" id="L164">                logger.warn(&quot;Virus scanner error: ${e.message}, treating file as unverified&quot;, e)</span>
+<span class="fc" id="L165">                recordError(errorReason(e))</span>
+<span class="fc" id="L166">                Result.ERROR</span>
             }
-<span class="fc" id="L167">        timers.getValue(result).record(System.nanoTime() - start, TimeUnit.NANOSECONDS)</span>
-<span class="fc bfc" id="L168" title="All 4 branches covered.">        if (result != Result.ERROR &amp;&amp; retries.get() &gt; 0) {</span>
-<span class="fc" id="L169">            meterRegistry.counter(&quot;virus.scan.recovered&quot;, &quot;attempt&quot;, retries.get().toString()).increment()</span>
+<span class="fc" id="L168">        timers.getValue(result).record(System.nanoTime() - start, TimeUnit.NANOSECONDS)</span>
+<span class="fc bfc" id="L169" title="All 4 branches covered.">        if (result != Result.ERROR &amp;&amp; retries.get() &gt; 0) {</span>
+<span class="fc" id="L170">            meterRegistry.counter(&quot;virus.scan.recovered&quot;, &quot;attempt&quot;, retries.get().toString()).increment()</span>
         }
-<span class="fc" id="L171">        return result</span>
+<span class="fc" id="L172">        return result</span>
     }
 
     private fun recordError(reason: ScanErrorReason) {
-<span class="fc" id="L175">        meterRegistry.counter(&quot;virus.scan.error&quot;, &quot;reason&quot;, reason.tag).increment()</span>
-<span class="fc" id="L176">        meterRegistry.counter(&quot;virus.scan.skipped&quot;, &quot;reason&quot;, &quot;error&quot;).increment()</span>
-<span class="fc" id="L177">    }</span>
+<span class="fc" id="L176">        meterRegistry.counter(&quot;virus.scan.error&quot;, &quot;reason&quot;, reason.tag).increment()</span>
+<span class="fc" id="L177">        meterRegistry.counter(&quot;virus.scan.skipped&quot;, &quot;reason&quot;, &quot;error&quot;).increment()</span>
+<span class="fc" id="L178">    }</span>
 }
 
 enum class Result {
-<span class="fc" id="L181">    FOUND,</span>
-<span class="fc" id="L182">    OK,</span>
-<span class="fc" id="L183">    ERROR,</span>
+<span class="fc" id="L182">    FOUND,</span>
+<span class="fc" id="L183">    OK,</span>
+<span class="fc" id="L184">    ERROR,</span>
 }
 
-<span class="pc" id="L186">@OptIn(ExperimentalSerializationApi::class)</span>
+<span class="pc" id="L187">@OptIn(ExperimentalSerializationApi::class)</span>
 @Serializable
-<span class="nc" id="L188">data class ScanResult(</span>
-<span class="nc" id="L189">    @JsonNames(&quot;filename&quot;, &quot;Filename&quot;)</span>
-<span class="nc" id="L190">    val filename: String,</span>
-<span class="nc" id="L191">    @JsonNames(&quot;result&quot;, &quot;Result&quot;)</span>
-<span class="fc" id="L192">    val result: Result,</span>
+<span class="nc" id="L189">data class ScanResult(</span>
+<span class="nc" id="L190">    @JsonNames(&quot;filename&quot;, &quot;Filename&quot;)</span>
+<span class="nc" id="L191">    val filename: String,</span>
+<span class="nc" id="L192">    @JsonNames(&quot;result&quot;, &quot;Result&quot;)</span>
+<span class="fc" id="L193">    val result: Result,</span>
 )
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
