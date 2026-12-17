@@ -112,6 +112,7 @@ class VirusScanner(
                     meterRegistry
                         .counter("virus.scan.retry", "reason", reason.tag, "attempt", retryCount.toString())
                         .increment()
+                    logger.info("Virus scanner request retry #$retryCount due to ${reason.tag}")
                     request.attributes[RETRY_COUNT].set(retryCount)
                 }
             }
