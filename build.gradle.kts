@@ -66,6 +66,8 @@ dependencies {
     implementation(libs.ktor.server.netty)
     implementation(libs.logback.classic)
     implementation(libs.logstash.logback.encoder)
+    // Security override: remove when logstash-logback-encoder uses Jackson 3.1.7 or later.
+    implementation(platform(libs.jackson.bom))
     implementation(libs.ktor.server.config.yaml)
 
     implementation(libs.flyway.core)
