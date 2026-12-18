@@ -49,4 +49,11 @@ class MellomlagringStorageService(
             storedSize = data.size.toLong(),
         )
     }
+
+    suspend fun delete(
+        navEksternRefId: String,
+        filId: UUID,
+    ) {
+        mellomlagringClient.deleteFile(navEksternRefId, filId, throwOnError = true)
+    }
 }

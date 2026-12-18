@@ -1,10 +1,12 @@
 package no.nav.sosialhjelp.upload.integration
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import no.nav.sosialhjelp.upload.action.fiks.MellomlagringClient
+import no.nav.sosialhjelp.upload.action.fiks.MellomlagringFilInfo
 import no.nav.sosialhjelp.upload.common.TestUtils.createMockSubmission
 import no.nav.sosialhjelp.upload.database.SubmissionQueries
 import no.nav.sosialhjelp.upload.database.generated.tables.references.SUBMISSION
@@ -290,5 +292,39 @@ class StaleSubmissionCleanupServiceIntegrationTest {
         assertNotNull(submissionExists(konto), "Files for other kategorier must survive")
         coVerify(exactly = 1) { mellomlagringClient.deleteFile(navEksternRefId, husleieFil, any()) }
         coVerify(exactly = 0) { mellomlagringClient.deleteFile(navEksternRefId, kontoFil, any()) }
+        coVerify(exactly = 0) { mellomlagringClient.listFiles(navEksternRefId) }
+    }
+
+    @Test
+    fun `deleting the sole submission for a navEksternRefId also deletes unlisted orphaned files`() {
+        val navEksternRefId = UUID.randomUUID().toString()
+        val submissionId = createMockSubmission(dsl, navEksternRefId = navEksternRefId)
+        val knownFilId = UUID.randomUUID()
+        val orphanFilId = UUID.randomUUID()
+        insertUpload(submissionId, filId = knownFilId)
+
+        coEvery { mellomlagringClient.listFiles(navEksternRefId) } returns
+            listOf(
+                MellomlagringFilInfo("known.pdf", knownFilId.toString(), 100, "application/pdf"),
+                MellomlagringFilInfo("orphan.pdf", orphanFilId.toString(), 100, "application/pdf"),
+            )
+
+        val deletionService =
+            SubmissionDeletionService(
+                dsl = dsl,
+                submissionQueries = submissionQueries,
+                uploadRepository = uploadRepository,
+                mellomlagringClient = mellomlagringClient,
+                chunkStorage = chunkStorage,
+                notificationService = mockk(relaxed = true),
+                meterRegistry = SimpleMeterRegistry(),
+            )
+
+        val deleted = runBlocking { deletionService.deleteSubmission(submissionId, keepMellomlagring = false) }
+
+        assertEquals(true, deleted)
+        assertNull(submissionExists(submissionId))
+        coVerify(exactly = 1) { mellomlagringClient.deleteFile(navEksternRefId, knownFilId, true) }
+        coVerify(exactly = 1) { mellomlagringClient.deleteFile(navEksternRefId, orphanFilId, true) }
     }
 }
