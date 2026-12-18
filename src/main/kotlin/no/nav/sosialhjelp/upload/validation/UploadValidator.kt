@@ -323,8 +323,8 @@ class UploadValidator(
         when (virusScanner.scan(data)) {
             Result.FOUND -> VirusValidation()
             Result.ERROR -> {
-                logger.warn("Virus scanner returned ERROR, treating file as clean")
-                null
+                logger.warn("Virus scanner returned ERROR")
+                VirusErrorValidation()
             }
 
             Result.OK -> null

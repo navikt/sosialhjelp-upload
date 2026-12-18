@@ -7,6 +7,7 @@ enum class ValidationCode {
     FILE_TOO_LARGE,
     INVALID_FILENAME,
     POSSIBLY_INFECTED,
+    NOT_VIRUS_SCANNED,
     FILETYPE_NOT_SUPPORTED,
     ENCRYPTED_PDF,
     INVALID_PDF,
@@ -32,6 +33,11 @@ class FilenameValidation : Validation {
 class VirusValidation : Validation {
     override val message: String = "File may contain virus."
     override val code: ValidationCode = ValidationCode.POSSIBLY_INFECTED
+}
+
+class VirusErrorValidation : Validation {
+    override val message: String = "Virus scanner returned an error. File could not be verified."
+    override val code: ValidationCode = ValidationCode.NOT_VIRUS_SCANNED
 }
 
 class FileTypeValidation(
