@@ -150,7 +150,7 @@ private fun errorReason(cause: Throwable): ScanErrorReason =
 <span class="pc bpc" id="L150" title="2 of 4 branches missed.">                            in 500..599 -&gt; ScanErrorReason.HTTP_5XX</span>
 <span class="nc" id="L151">                            else -&gt; ScanErrorReason.OTHER</span>
                         }
-<span class="fc" id="L153">                    logger.warn(&quot;Virus scanner returned HTTP {}, treating file as unverified&quot;, response.status.value)</span>
+<span class="fc" id="L153">                    logger.warn(&quot;Virus scanner returned HTTP {}&quot;, response.status.value)</span>
 <span class="fc" id="L154">                    recordError(reason)</span>
 <span class="fc" id="L155">                    Result.ERROR</span>
                 } else {
@@ -161,7 +161,7 @@ private fun errorReason(cause: Throwable): ScanErrorReason =
 <span class="fc" id="L161">                throw e</span>
 <span class="fc" id="L162">            } catch (e: Exception) {</span>
 <span class="fc" id="L163">                currentCoroutineContext().ensureActive()</span>
-<span class="fc" id="L164">                logger.warn(&quot;Virus scanner error: ${e.message}, treating file as unverified&quot;, e)</span>
+<span class="fc" id="L164">                logger.warn(&quot;Virus scanner error: ${e.message}&quot;, e)</span>
 <span class="fc" id="L165">                recordError(errorReason(e))</span>
 <span class="fc" id="L166">                Result.ERROR</span>
             }

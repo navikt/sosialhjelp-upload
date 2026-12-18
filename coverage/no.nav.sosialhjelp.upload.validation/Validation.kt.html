@@ -7,47 +7,53 @@ enum class ValidationCode {
 <span class="fc" id="L7">    FILE_TOO_LARGE,</span>
 <span class="fc" id="L8">    INVALID_FILENAME,</span>
 <span class="fc" id="L9">    POSSIBLY_INFECTED,</span>
-<span class="fc" id="L10">    FILETYPE_NOT_SUPPORTED,</span>
-<span class="fc" id="L11">    ENCRYPTED_PDF,</span>
-<span class="fc" id="L12">    INVALID_PDF,</span>
-<span class="fc" id="L13">    TOTAL_SIZE_TOO_LARGE,</span>
-<span class="fc" id="L14">    TOO_MANY_FILES,</span>
-<span class="fc" id="L15">}</span>
+<span class="fc" id="L10">    NOT_VIRUS_SCANNED,</span>
+<span class="fc" id="L11">    FILETYPE_NOT_SUPPORTED,</span>
+<span class="fc" id="L12">    ENCRYPTED_PDF,</span>
+<span class="fc" id="L13">    INVALID_PDF,</span>
+<span class="fc" id="L14">    TOTAL_SIZE_TOO_LARGE,</span>
+<span class="fc" id="L15">    TOO_MANY_FILES,</span>
+<span class="fc" id="L16">}</span>
 
 interface Validation {
     val message: String
     val code: ValidationCode
 }
 
-<span class="fc" id="L22">class FileSizeValidation : Validation {</span>
-<span class="pc" id="L23">    override val message: String = &quot;File size exceeds the maximum allowed limit of $MAX_FILE_SIZE bytes.&quot;</span>
-<span class="fc" id="L24">    override val code: ValidationCode = ValidationCode.FILE_TOO_LARGE</span>
+<span class="fc" id="L23">class FileSizeValidation : Validation {</span>
+<span class="pc" id="L24">    override val message: String = &quot;File size exceeds the maximum allowed limit of $MAX_FILE_SIZE bytes.&quot;</span>
+<span class="fc" id="L25">    override val code: ValidationCode = ValidationCode.FILE_TOO_LARGE</span>
 }
 
-<span class="nc" id="L27">class FilenameValidation : Validation {</span>
-<span class="nc" id="L28">    override val message: String = &quot;Filename contains illegal characters.&quot;</span>
-<span class="nc" id="L29">    override val code: ValidationCode = ValidationCode.INVALID_FILENAME</span>
+<span class="nc" id="L28">class FilenameValidation : Validation {</span>
+<span class="nc" id="L29">    override val message: String = &quot;Filename contains illegal characters.&quot;</span>
+<span class="nc" id="L30">    override val code: ValidationCode = ValidationCode.INVALID_FILENAME</span>
 }
 
-<span class="fc" id="L32">class VirusValidation : Validation {</span>
-<span class="fc" id="L33">    override val message: String = &quot;File may contain virus.&quot;</span>
-<span class="fc" id="L34">    override val code: ValidationCode = ValidationCode.POSSIBLY_INFECTED</span>
+<span class="fc" id="L33">class VirusValidation : Validation {</span>
+<span class="fc" id="L34">    override val message: String = &quot;File may contain virus.&quot;</span>
+<span class="fc" id="L35">    override val code: ValidationCode = ValidationCode.POSSIBLY_INFECTED</span>
 }
 
-<span class="fc" id="L37">class FileTypeValidation(</span>
+<span class="nc" id="L38">class VirusErrorValidation : Validation {</span>
+<span class="nc" id="L39">    override val message: String = &quot;Virus scanner returned an error. File could not be verified.&quot;</span>
+<span class="nc" id="L40">    override val code: ValidationCode = ValidationCode.NOT_VIRUS_SCANNED</span>
+}
+
+<span class="fc" id="L43">class FileTypeValidation(</span>
     actual: String,
 ) : Validation {
-<span class="fc" id="L40">    override val message: String = &quot;File type is not supported. Was $actual.&quot;</span>
-<span class="fc" id="L41">    override val code: ValidationCode = ValidationCode.FILETYPE_NOT_SUPPORTED</span>
+<span class="fc" id="L46">    override val message: String = &quot;File type is not supported. Was $actual.&quot;</span>
+<span class="fc" id="L47">    override val code: ValidationCode = ValidationCode.FILETYPE_NOT_SUPPORTED</span>
 }
 
-<span class="nc" id="L44">class EncryptedPdfValidation : Validation {</span>
-<span class="nc" id="L45">    override val message: String = &quot;PDF is encrypted.&quot;</span>
-<span class="nc" id="L46">    override val code: ValidationCode = ValidationCode.ENCRYPTED_PDF</span>
+<span class="nc" id="L50">class EncryptedPdfValidation : Validation {</span>
+<span class="nc" id="L51">    override val message: String = &quot;PDF is encrypted.&quot;</span>
+<span class="nc" id="L52">    override val code: ValidationCode = ValidationCode.ENCRYPTED_PDF</span>
 }
 
-<span class="nc" id="L49">class InvalidPdfValidation : Validation {</span>
-<span class="nc" id="L50">    override val message: String = &quot;Could not load PDF document.&quot;</span>
-<span class="nc" id="L51">    override val code: ValidationCode = ValidationCode.INVALID_PDF</span>
+<span class="nc" id="L55">class InvalidPdfValidation : Validation {</span>
+<span class="nc" id="L56">    override val message: String = &quot;Could not load PDF document.&quot;</span>
+<span class="nc" id="L57">    override val code: ValidationCode = ValidationCode.INVALID_PDF</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
