@@ -150,7 +150,7 @@ class VirusScanner(
                             in 500..599 -> ScanErrorReason.HTTP_5XX
                             else -> ScanErrorReason.OTHER
                         }
-                    logger.warn("Virus scanner returned HTTP {}, treating file as unverified", response.status.value)
+                    logger.warn("Virus scanner returned HTTP {}", response.status.value)
                     recordError(reason)
                     Result.ERROR
                 } else {
@@ -161,7 +161,7 @@ class VirusScanner(
                 throw e
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
-                logger.warn("Virus scanner error: ${e.message}, treating file as unverified", e)
+                logger.warn("Virus scanner error: ${e.message}", e)
                 recordError(errorReason(e))
                 Result.ERROR
             }
