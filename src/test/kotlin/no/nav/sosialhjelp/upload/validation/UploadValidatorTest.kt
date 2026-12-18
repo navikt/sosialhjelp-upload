@@ -23,6 +23,16 @@ class UploadValidatorTest {
             assertTrue(result.errors.isEmpty())
         }
 
+    @Test
+    fun `returns NOT_VIRUS_SCANNED when virus scanner returns ERROR`() =
+        runTest {
+            coEvery { virusScanner.scan(any()) } returns Result.ERROR
+
+            val result = validator.validate("image.bmp", minimalBmp(), 58)
+
+            assertEquals(listOf(ValidationCode.NOT_VIRUS_SCANNED), result.errors.map { it.code })
+        }
+
     private fun minimalBmp(): ByteArray =
         ByteArray(58).apply {
             this[0] = 'B'.code.toByte()
