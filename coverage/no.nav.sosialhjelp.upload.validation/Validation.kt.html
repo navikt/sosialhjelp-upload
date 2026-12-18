@@ -35,9 +35,9 @@ interface Validation {
 <span class="fc" id="L35">    override val code: ValidationCode = ValidationCode.POSSIBLY_INFECTED</span>
 }
 
-<span class="nc" id="L38">class VirusErrorValidation : Validation {</span>
-<span class="nc" id="L39">    override val message: String = &quot;Virus scanner returned an error. File could not be verified.&quot;</span>
-<span class="nc" id="L40">    override val code: ValidationCode = ValidationCode.NOT_VIRUS_SCANNED</span>
+<span class="fc" id="L38">class VirusErrorValidation : Validation {</span>
+<span class="pc" id="L39">    override val message: String = &quot;Virus scanner returned an error. File could not be verified.&quot;</span>
+<span class="fc" id="L40">    override val code: ValidationCode = ValidationCode.NOT_VIRUS_SCANNED</span>
 }
 
 <span class="fc" id="L43">class FileTypeValidation(</span>
