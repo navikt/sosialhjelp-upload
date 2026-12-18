@@ -20,7 +20,7 @@ class StaleSubmissionQueries {
     /**
      * Returns submissions that have opted in to automatic cleanup, whose uploads have all reached
      * a terminal state (not PENDING or PROCESSING) and whose last upload activity was before
-     * [cutoff].
+     * [cutoff]. Submissions without uploads are considered idle since their creation.
      *
      * Submissions with `automatic_cleanup = false` are never returned. Those are owned by another
      * service (søknadsflyten: sosialhjelp-soknad-api) which decides when they may be deleted.
@@ -33,17 +33,17 @@ class StaleSubmissionQueries {
             .dsl()
             .select(SUBMISSION.ID, SUBMISSION.NAV_EKSTERN_REF_ID, SUBMISSION.KATEGORI)
             .from(SUBMISSION)
-            .join(UPLOAD)
+            .leftJoin(UPLOAD)
             .on(UPLOAD.SUBMISSION_ID.eq(SUBMISSION.ID))
             .where(SUBMISSION.AUTOMATIC_CLEANUP.isTrue)
-            .groupBy(SUBMISSION.ID, SUBMISSION.NAV_EKSTERN_REF_ID, SUBMISSION.KATEGORI)
+            .groupBy(SUBMISSION.ID, SUBMISSION.NAV_EKSTERN_REF_ID, SUBMISSION.KATEGORI, SUBMISSION.CREATED_AT)
             .having(
                 DSL
-                    .max(UPLOAD.UPDATED_AT)
+                    .coalesce(DSL.max(UPLOAD.UPDATED_AT), SUBMISSION.CREATED_AT)
                     .lt(cutoff)
                     .and(
                         DSL
-                            .count()
+                            .count(UPLOAD.ID)
                             .filterWhere(
                                 UPLOAD.PROCESSING_STATUS.`in`("PENDING", "PROCESSING"),
                             ).eq(0),
