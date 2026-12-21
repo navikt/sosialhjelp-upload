@@ -53,10 +53,10 @@ private const val MAX_RETRIES = 2
 }
 
 private fun errorReason(cause: Throwable): ScanErrorReason =
-<span class="fc bfc" id="L56" title="All 3 branches covered.">    when (cause.unwrapCancellationException()) {</span>
+<span class="pc bpc" id="L56" title="1 of 3 branches missed.">    when (cause.unwrapCancellationException()) {</span>
 <span class="fc" id="L57">        is HttpRequestTimeoutException, is ConnectTimeoutException, is SocketTimeoutException -&gt; ScanErrorReason.TIMEOUT</span>
 <span class="fc" id="L58">        is IOException, is FailToConnectException -&gt; ScanErrorReason.IO_ERROR</span>
-<span class="fc" id="L59">        else -&gt; ScanErrorReason.OTHER</span>
+<span class="nc" id="L59">        else -&gt; ScanErrorReason.OTHER</span>
 <span class="fc" id="L60">    }</span>
 
 <span class="fc" id="L62">class VirusScanner(</span>
@@ -102,7 +102,7 @@ private fun errorReason(cause: Throwable): ScanErrorReason =
 <span class="pc bpc" id="L102" title="1 of 4 branches missed.">                retryIf { _, response -&gt; response.status.value in 500..599 }</span>
 <span class="fc" id="L103">                retryOnExceptionIf { _, cause -&gt;</span>
 <span class="fc" id="L104">                    when (cause) {</span>
-<span class="fc bfc" id="L105" title="All 4 branches covered.">                        is CancellationException -&gt; errorReason(cause) == ScanErrorReason.TIMEOUT</span>
+<span class="pc bpc" id="L105" title="1 of 4 branches missed.">                        is CancellationException -&gt; errorReason(cause) == ScanErrorReason.TIMEOUT</span>
 <span class="pc bpc" id="L106" title="3 of 4 branches missed.">                        else -&gt; cause is IOException || cause is FailToConnectException</span>
 <span class="fc" id="L107">                    }</span>
                 }
